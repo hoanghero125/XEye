@@ -25,7 +25,8 @@ class Chunker:
     shorter than 40 characters merged with the one after it so playback is not choppy.
     """
 
-    def __init__(self):
+    def __init__(self, merge_under: int = MERGE_UNDER):
+        self.merge_under = merge_under
         self._buf = ""
         self._pending = ""      # a short later sentence waiting for the next one
         self._first = True
@@ -65,7 +66,7 @@ class Chunker:
             return None
         sentence = self._take(m.end())
         self._pending = f"{self._pending} {sentence}".strip()
-        if len(self._pending) < MERGE_UNDER:
+        if len(self._pending) < self.merge_under:
             return ""               # keep accumulating; loop again for the next sentence
         chunk, self._pending = self._pending, ""
         return chunk
