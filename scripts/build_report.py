@@ -1,5 +1,5 @@
 """Build the eval report site in data/eval/report/site/: index.html (from scripts/report_index.html),
-data.json, thumbs and MP3 answers.
+data.json, thumbs and one MP3 per model holding all its spoken answers.
 
     python scripts/build_report.py            # after eval_judge.py score (verdicts optional)
 
@@ -10,6 +10,7 @@ data/eval/judge/{graded.jsonl,scores.json} (if present) and data/eval/report/not
 import json
 import shutil
 import subprocess
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,9 +31,10 @@ MODELS = {
     "qwen35-4b": {"name": "Qwen3.5-4B", "params": 4, "build": "Our conversion, rkllm-toolkit 1.3.1, w8a8",
                   "license": "Apache-2.0"},
     "vintern-3b": {"name": "Vintern-3B-beta", "params": 3, "build": "Our conversion, rkllm-toolkit 1.3.1, w8a8",
-                   "license": "Non-commercial (Qwen Research)"},
+                   "license": "Non-commercial"},
 }
-KEEP = ("id", "stt", "answer", "first_sound", "t_vision", "prefill_ms", "prefill_tokens", "gen_tokens",
+GAP_S = 0.5   # silence between answers in the per-model MP3, so a span never bleeds into the next
+KEEP = ("id", "stt", "answer", "first_sound", "t_stt", "t_vision", "first_piece", "first_chunk", "prefill_ms", "prefill_tokens", "gen_tokens",
         "tok_s", "audio_s", "max_gap", "temp_c")
 
 
@@ -58,18 +60,27 @@ def main():
         if not (run / "summary.json").exists():
             continue
         summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
-        rows = []
+        # All of a model's answers go into one MP3 (audio/<model>.mp3); each answer plays its own span
+        # via a media fragment (#t=start,end). Offsets come from the PCM sample counts, so they are exact.
+        rows, pcm, rate, t = [], [], None, 0.0
         for r in sorted(jsonl(run / "results.jsonl"), key=lambda r: r["id"]):
             row = {k: r.get(k) for k in KEEP}
             g = graded.get((key, r["id"]))
             if g:
                 row.update(verdict=g["verdict"], reason=g["reason"], flags=g["flags"])
+            wav = run / "answers" / f"{r['id']:03d}.wav"
+            if wav.exists():
+                with wave.open(str(wav)) as w:
+                    rate, frames = w.getframerate(), w.readframes(w.getnframes())
+                pcm += [frames, b"\x00\x00" * int(rate * GAP_S)]
+                row["audio_t"] = [round(t, 3), round(t + len(frames) / 2 / rate, 3)]
+                t += len(frames) / 2 / rate + GAP_S
             rows.append(row)
-            wav, mp3 = run / "answers" / f"{r['id']:03d}.wav", SITE / "audio" / key / f"{r['id']:03d}.mp3"
-            if wav.exists() and not mp3.exists():
-                mp3.parent.mkdir(parents=True, exist_ok=True)
-                subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-ac", "1",
-                                "-b:a", "32k", str(mp3)], check=True)
+        mp3 = SITE / "audio" / f"{key}.mp3"
+        if pcm and not mp3.exists():
+            mp3.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1",
+                            "-i", "pipe:0", "-b:a", "32k", str(mp3)], input=b"".join(pcm), check=True)
         answers[key] = rows
         models.append({"key": key, **meta, "summary": summary, "scores": scores.get(key),
                        "notes": notes.get("models", {}).get(key, {})})

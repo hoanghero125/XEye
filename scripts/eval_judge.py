@@ -65,7 +65,7 @@ def packet(args):
     for n in range(0, len(sheets), args.per_sheet):
         (JUDGE / f"sheet_{n // args.per_sheet + 1:02d}.md").write_text(
             "\n\n".join(sheets[n:n + args.per_sheet]) + "\n", encoding="utf-8")
-    print(f"{len(key)} answers over {len(sheets)} images → {JUDGE} "
+    print(f"{len(key)} answers over {len(sheets)} images -> {JUDGE} "
           f"({-(-len(sheets) // args.per_sheet)} sheets)")
 
 
@@ -114,7 +114,8 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("packet")
-    p.add_argument("--models", nargs="+", default=["qwen3vl-4b", "qwen3vl-2b", "internvl35-4b", "internvl35-2b"])
+    p.add_argument("--models", nargs="+", default=["qwen3vl-4b", "qwen3vl-2b", "internvl35-4b", "internvl35-2b",
+                                                    "qwen35-2b", "qwen35-4b", "vintern-3b"])
     p.add_argument("--seed", type=int, default=20261205)
     p.add_argument("--per-sheet", type=int, default=20)
     p.set_defaults(fn=packet)

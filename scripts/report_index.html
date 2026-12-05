@@ -3,240 +3,405 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>XEye VLM Reports</title>
+<meta name="color-scheme" content="light dark">
+<title>XEye Model Evaluation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: an evaluation report a team decides from, newspaper graphics-desk standard
-   IDEA a scientific plate: one large measured figure, callouts, calm tables beneath
-   PICTURE quality (blind-graded score) against time to first sound, 7 s budget as a shaded field
-   COLOUR white ground, ink #10131a, prussian #0b4f8a for data, carmine #c1121f for the pick and for errors
-   TYPE Literata for titles and figures, Inter for text and tables
-   LAYOUT title + finding across the top, figure full width beneath, table, then per-model sections; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--mute:light-dark(#5b6170,#9aa1b0);--rule:light-dark(#dfe2e8,#262b35);--soft:light-dark(#f3f5f9,#161a22);--pru:light-dark(#0b4f8a,#6fa8e0);--pru2:light-dark(#9dbcdc,#2f557c);--car:light-dark(#c1121f,#ff6b74);--band:light-dark(#eef4fb,#132030)}
+/* Subject: XEye, a camera that answers a blind person's spoken questions. Job: pick a model, check the evidence.
+   Type: Atkinson Hyperlegible Next (Braille Institute, low-vision legibility); its Mono only in numeric table columns.
+   Colour: paper, ink, second ink, tactile-paving yellow as a signage block (pick + focus only).
+   Verdicts: dataviz-validated aqua / blue / orange (all-pairs, both themes) with a shape per verdict.
+   One bold element: the mosaic of the 100 test photos. Everything else stays quiet and left-aligned. */
+:root{color-scheme:light dark;--paper:#ffffff;--well:#f3f3f0;--ink:#15171c;--ink2:#5b6170;--rule:#e2e2de;--axis:#b9bcc4;--good:#00b894;--mid:#257de0;--bad:#f47230;--bar:#15171c;--sign:#f2c200;--signink:#15171c;--s1:#0e3d7e;--s2:#2370cd;--s3:#6aabf1;--s4:#b6d5f8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--s1:#cce3fd;--s2:#84b9f3;--s3:#338ced;--s4:#1b64be;--paper:#1a1d24;--well:#22262f;--ink:#f2f2ee;--ink2:#a3a9b6;--rule:#323744;--axis:#4a5060;--good:#00a888;--mid:#338ced;--bad:#e76624;--bar:#f2f2ee}}
+:root[data-theme=dark]{--s1:#cce3fd;--s2:#84b9f3;--s3:#338ced;--s4:#1b64be;--paper:#1a1d24;--well:#22262f;--ink:#f2f2ee;--ink2:#a3a9b6;--rule:#323744;--axis:#4a5060;--good:#00a888;--mid:#338ced;--bad:#e76624;--bar:#f2f2ee}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-a{color:var(--pru)}
-h1,h2,h3,.big{font-family:Literata,Georgia,serif;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
-h1{font-size:clamp(30px,4.2vw,46px);font-weight:600}
-h2{font-size:clamp(22px,2.6vw,28px);font-weight:600;margin-top:8px}
-h3{font-size:19px;font-weight:600}
-.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-nav.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule)}
-nav.top .wrap{display:flex;gap:4px 14px;align-items:center;overflow-x:auto;padding:10px max(5vw,16px);max-width:none;white-space:nowrap}
-nav.top a{text-decoration:none;color:var(--mute);font-size:14px;padding:6px 2px;border-bottom:2px solid transparent}
-nav.top a.on{color:var(--ink);border-color:var(--car)}
-nav.top b{font-family:Literata,serif;font-size:16px;margin-right:6px;color:var(--ink)}
-.lead{font-size:18px;max-width:68ch;margin:14px 0 0}
-.mute{color:var(--mute)}
-.small{font-size:14px}
-.fig{position:relative;min-height:400px;margin-top:20px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.fig.short{min-height:240px}
-svg text{font:13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-svg .ax text{fill:var(--mute)}
-.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:18px;margin-top:22px}
-.figs>div{border-top:2px solid var(--ink);padding-top:8px}
-.figs .big{font-size:clamp(28px,3.4vw,38px);font-weight:600;white-space:nowrap}
-.figs .lab{font-size:14px;color:var(--mute)}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px;margin-top:16px}
-th{font-weight:600;text-align:left;border-bottom:2px solid var(--ink);padding:8px 8px;vertical-align:bottom}
-td{border-bottom:1px solid var(--rule);padding:8px 8px;vertical-align:top}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-tr.pick td{background:color-mix(in srgb,var(--car) 7%,transparent)}
-tr.pick td:first-child{box-shadow:inset 3px 0 0 var(--car)}
-.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
-.prose p,.prose li{max-width:68ch}
-.prose ul{padding-left:20px}
-.vbar{display:flex;height:26px;border-radius:3px;overflow:hidden;margin-top:12px}
-.vbar span{display:block;height:100%}
-.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px;color:var(--mute)}
-.key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.c-correct{background:var(--pru)}.c-partial{background:var(--pru2)}.c-wrong{background:var(--car)}.c-honest{background:#5e8f6a}.c-invented{background:#e0892b}.c-none{background:var(--rule)}
-.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;color:#fff;white-space:nowrap}
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.filters button{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:99px;cursor:pointer}
-.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.filters button:focus-visible{outline:2px solid var(--car);outline-offset:2px}
-.items{display:grid;gap:0;margin-top:14px}
-.item{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--rule)}
-.item img{width:132px;height:132px;object-fit:cover;border-radius:4px;background:var(--soft)}
-.item .q{font-weight:600}
-.item .row{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:6px}
-.item .row span{white-space:nowrap}
-.item .ans{margin-top:6px;font-size:16px}
-.item .ref{font-size:14px;color:var(--mute);margin-top:4px}
-.item .why{font-size:14px;margin-top:4px}
-.item audio{height:34px;max-width:100%;margin-top:8px}
-.models{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px;margin-top:16px}
-.models a{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:14px 16px}
-.models a:hover,.models a:focus-visible{border-color:var(--ink)}
-.models .big{font-size:24px;font-weight:600}
-footer{border-top:1px solid var(--rule)}
-@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.item{grid-template-columns:88px minmax(0,1fr);gap:12px}.item img{width:88px;height:88px}.fig{min-height:320px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
-@media(prefers-reduced-motion:no-preference){.dot{transition:r .15s}}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-thickness:1.5px;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
+h1,h2,h3{margin:0;text-wrap:balance;letter-spacing:-.015em}
+h1{font-size:clamp(34px,4.4vw,54px);line-height:1.02;font-weight:800}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;font-weight:800}
+h3{font-size:18px;line-height:1.3;font-weight:700}
+p{margin:0}
+.w{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px)}
+section{padding:clamp(40px,6vw,88px) 0}
+.i2{color:var(--ink2)}
+.lede{font-size:clamp(18px,1.6vw,21px);line-height:1.5;max-width:46ch;margin-top:20px}
+.note{font-size:15px;color:var(--ink2);max-width:72ch;margin-top:10px}
+nav{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:2px solid var(--ink)}
+nav .w{display:flex;align-items:stretch;gap:22px;height:58px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+nav .brand{display:flex;align-items:center;font-weight:800;font-size:19px;margin-right:6px;text-decoration:none}
+nav a.t{display:flex;align-items:center;text-decoration:none;font-size:15px;color:var(--ink2);border-bottom:4px solid transparent;margin-bottom:-2px}
+nav a.t:hover{color:var(--ink)}
+nav a.t[aria-current=page]{color:var(--ink);font-weight:700;border-bottom-color:var(--sign)}
+.sign{display:inline-block;background:var(--sign);color:var(--signink);font-weight:800;padding:2px 10px 3px;border-radius:3px}
+.fig{position:relative;min-height:400px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig.strip{min-height:270px;margin-top:16px}
+svg text{font:14px "Atkinson Hyperlegible Next",system-ui,sans-serif;fill:var(--ink2)}
+svg .lbl{fill:var(--ink);font-weight:700}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--paper);font-size:14px;line-height:1.35;padding:6px 10px;border-radius:4px;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px));opacity:0;transition:opacity .1s}
+.tip.on{opacity:1}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;color:var(--ink2);margin-top:14px}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.mos{background:var(--well)}
+.mhead{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px 32px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px}
+.pick button{font:inherit;font-size:15px;min-height:42px;padding:6px 14px;border:2px solid var(--rule);border-radius:4px;background:var(--paper);color:var(--ink);cursor:pointer}
+.pick button:hover{border-color:var(--ink)}
+.pick button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--paper);font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:22px}
+.tile{position:relative;padding:0;border:0;background:var(--rule);aspect-ratio:1;border-radius:3px;overflow:hidden;cursor:pointer}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .m{position:absolute;left:4px;bottom:4px;width:22px;height:22px;border-radius:3px;background:var(--paper);display:grid;place-items:center}
+.tile[aria-pressed=true]{outline:3px solid var(--sign);outline-offset:2px}
+.panel{margin-top:26px;background:var(--paper);border-radius:4px;padding:clamp(18px,3vw,32px);display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:clamp(18px,3vw,36px)}
+.panel img{width:100%;border-radius:3px}
+.panel .q{font-size:21px;font-weight:700;line-height:1.3}
+.panel .ref{margin-top:10px;color:var(--ink2);font-size:15px}
+.rows{margin-top:16px}
+.ar{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 16px;padding:12px 0;border-top:1px solid var(--rule)}
+.ar .who{font-weight:700;font-size:15px}
+.ar audio{height:30px;max-width:260px;width:100%;margin-top:6px;display:block}
+.vt{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;margin-right:6px}
+.rec{margin-top:28px;padding:6px 0 6px 22px;border-left:6px solid var(--sign);max-width:72ch}
+.rec h2{font-size:20px}
+.rec p{margin-top:10px;font-size:18px}
+.rec .sign{font-size:22px}
+.mrow{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 28px;padding:16px 0;border-top:1px solid var(--rule)}
+.mrow p{max-width:70ch}
+.mm{margin-top:14px}
+.cmp{margin-top:44px}
+.cmp h3{font-size:20px;font-weight:800}
+.rows2{margin-top:14px;display:grid;gap:4px}
+.rw{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:14px;align-items:center;min-height:34px;text-decoration:none}
+.rw .nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+a.rw:hover .nm{text-decoration:underline}
+.track{position:relative;display:flex;align-items:center;gap:10px;height:24px}
+.track b,.rw>b{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track .bud{position:absolute;top:-5px;bottom:-5px;border-left:2px dashed var(--ink2);z-index:1}
+.stack{display:flex;gap:2px;height:18px}
+.stack i{display:block;height:100%;min-width:2px}
+.stack i:first-child{border-radius:3px 0 0 3px}.stack i:last-child{border-radius:0 3px 3px 0}
+.rw.q{grid-template-columns:minmax(0,150px) minmax(0,3fr) 72px minmax(0,1fr) 44px}
+.vbar{display:flex;gap:2px;height:18px}
+.vbar i{display:block;height:100%}
+.vbar i:first-child{border-radius:3px 0 0 3px}.vbar i:last-child{border-radius:0 3px 3px 0}
+.db{height:24px}
+.db .seg{position:absolute;height:3px;background:var(--axis);top:10px}
+.db .dot{position:absolute;width:13px;height:13px;transform:translateX(-50%);top:5px}
+.db .dot.c{border-radius:50%;background:var(--mid)}
+.db .dot.s{border-radius:2px;background:var(--bad)}
+.rw:has(.db){grid-template-columns:minmax(0,150px) minmax(0,1fr) 120px}
+.scale{display:grid;grid-template-columns:1fr 1fr 1fr;margin-left:164px;margin-right:120px;font-size:13px;color:var(--ink2)}
+.scale span:nth-child(2){text-align:center}.scale span:nth-child(3){text-align:right}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+.three .rw{grid-template-columns:minmax(0,110px) minmax(0,1fr)}
+.three h3{font-size:17px}
+.fig.spread{min-height:0;margin-top:14px}
+.play{display:inline-flex;align-items:center;gap:8px;margin-top:10px;min-height:40px;padding:6px 14px;font:inherit;font-size:15px;font-weight:700;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:4px;cursor:pointer}
+.play i{font-style:normal;font-weight:400;color:var(--ink2);font-variant-numeric:tabular-nums}
+.play:hover{background:var(--well)}
+.play[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.play[aria-pressed=true] i{color:var(--paper)}
+.ar .play{margin-top:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px)}
+.prose{max-width:66ch}
+.prose p{margin-top:14px}
+.prose ul{margin:14px 0 0;padding-left:22px}
+.prose li+li{margin-top:10px}
+.tbl{overflow-x:auto;margin-top:24px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:700;text-align:left;padding:0 8px 10px;border-bottom:2px solid var(--ink);white-space:nowrap;vertical-align:bottom}
+td{padding:12px 8px;border-bottom:1px solid var(--rule)}
+td:first-child,td:last-child{white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.n{font-family:"Atkinson Hyperlegible Mono",ui-monospace,monospace;font-size:14px}
+tr.pk td{background:color-mix(in srgb,var(--sign) 18%,transparent)}
+.back{font-size:15px;color:var(--ink2)}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 22px;margin-top:34px}
+.figs div{padding-top:12px;border-top:2px solid var(--ink)}
+.figs b{display:block;font-size:clamp(26px,2.8vw,34px);line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.figs span{display:block;font-size:15px;color:var(--ink2);margin-top:4px}
+.vg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:clamp(28px,4vw,56px)}
+.vb{margin-top:20px}
+.vb h3{font-size:15px;font-weight:700}
+.vb .bar{display:flex;gap:2px;height:28px;margin-top:8px}
+.vb .bar i{display:block;height:100%}
+.vb .bar i:first-child{border-radius:3px 0 0 3px}.vb .bar i:last-child{border-radius:0 3px 3px 0}
+.vb dl{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;margin:12px 0 0;font-size:15px;align-items:center}
+.vb dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.items .it{display:grid;grid-template-columns:150px minmax(0,1fr);gap:22px;padding:24px 0;border-top:1px solid var(--rule)}
+.items img{width:150px;aspect-ratio:1;object-fit:cover;border-radius:3px;background:var(--rule)}
+.it .q{font-weight:700;font-size:18px}
+.it .hd{font-size:14px;color:var(--ink2)}
+.it .ans{margin-top:10px;font-size:18px}
+.it .why{font-size:15px;color:var(--ink2);margin-top:4px}
+.it .ref{font-size:15px;margin-top:10px;color:var(--ink2)}
+.it .meta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--ink2);margin-top:10px;font-variant-numeric:tabular-nums}
+.it audio{display:block;height:32px;margin-top:10px;max-width:320px;width:100%}
+.empty{padding:36px 0;color:var(--ink2)}
+footer{padding:36px 0 60px;border-top:2px solid var(--ink);font-size:15px;color:var(--ink2)}
+@media(max-width:900px){.two,.vg{grid-template-columns:minmax(0,1fr)}.panel{grid-template-columns:minmax(0,1fr)}.panel img{max-width:320px}}
+@media(max-width:720px){.tiles{grid-template-columns:repeat(5,minmax(0,1fr))}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.rw,.rw.q,.rw:has(.db){grid-template-columns:minmax(0,1fr)}.scale{margin:0}.mrow{grid-template-columns:minmax(0,1fr)}.items .it{grid-template-columns:88px minmax(0,1fr);gap:14px}.items img{width:88px}.ar{grid-template-columns:minmax(0,1fr)}.fig{min-height:330px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<nav class="top" aria-label="Reports"><div class="wrap" id="nav"><b>XEye VLM reports</b></div></nav>
-<main id="app"><div class="band"><div class="wrap"><h1>XEye vision-language models on the Orange Pi 5</h1><p class="lead" id="loading">Loading results…</p></div></div></main>
-<footer class="band small mute"><div class="wrap">100 photos (50 VizWiz, 50 OpenViVQA) with recorded Vietnamese questions, full chain on an RK3588: speech-to-text → vision encoder → language model streamed into Piper TTS. Answers graded blind against a reference written per photo.</div></footer>
+<nav aria-label="Reports"><div class="w" id="nav"><a class="brand" href="#">XEye</a></div></nav>
+<main id="app"><section><div class="w"><h1>XEye model evaluation</h1><p class="lede i2" id="msg">Loading the results.</p></div></section></main>
+<footer><div class="w">100 photos (50 from VizWiz, taken by blind people, and 50 from OpenViVQA), each with a recorded Vietnamese question. Every question ran through the full chain on an Orange Pi 5: speech-to-text, the vision encoder and language model on the NPU, and Piper speech. Answers were graded blind by AI graders (Claude) against the photo and a reference answer, using the rubric in eval/GRADING.md; disputed verdicts between the leading models were re-checked by hand.</div></footer>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const f1=v=>v==null?'–':(+v).toFixed(1), f2=v=>v==null?'–':(+v).toFixed(2);
-const VLAB={correct:'Correct',partial:'Partial',wrong:'Wrong',honest:'Honest',invented:'Invented'};
-const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[n>>1]:(s[n/2-1]+s[n/2])/2):null};
-let D=null, observers=[];
-const tag=v=>v?`<span class="tag c-${esc(v)}">${esc(VLAB[v]||v)}</span>`:'';
+const f1=v=>v==null?'n/a':(+v).toFixed(1), f2=v=>v==null?'n/a':(+v).toFixed(2);
+const pad=n=>String(n).padStart(3,'0');
+const V={correct:{l:'Correct',c:'var(--good)'},partial:{l:'Partial',c:'var(--mid)'},wrong:{l:'Wrong',c:'var(--bad)'},honest:{l:'Honest',c:'var(--good)'},invented:{l:'Invented',c:'var(--bad)'}};
+const shape=(v,x,y,r)=>{const c=V[v]?.c||'var(--ink2)';
+  if(v==='correct')return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+  if(v==='partial')return `<circle cx="${x}" cy="${y}" r="${r-.75}" fill="none" stroke="${c}" stroke-width="1.5"/><path d="M${x} ${y-r+.75}A${r-.75} ${r-.75} 0 0 1 ${x} ${y+r-.75}Z" fill="${c}"/>`;
+  if(v==='wrong')return `<path d="M${x-r+1} ${y-r+1}L${x+r-1} ${y+r-1}M${x+r-1} ${y-r+1}L${x-r+1} ${y+r-1}" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`;
+  if(v==='honest')return `<rect x="${x-r+.5}" y="${y-r+.5}" width="${2*r-1}" height="${2*r-1}" rx="1.5" fill="${c}"/>`;
+  if(v==='invented')return `<path d="M${x} ${y-r}L${x+r} ${y+r-1}H${x-r}Z" fill="${c}"/>`;
+  return `<circle cx="${x}" cy="${y}" r="${r-1.5}" fill="var(--ink2)"/>`;};
+const glyph=(v,s=13)=>`<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true">${shape(v,s/2,s/2,s/2-1)}</svg>`;
+const key=()=>`<div class="key">${Object.keys(V).map(k=>`<span>${glyph(k)}${V[k].l}</span>`).join('')}</div>`;
+const short=n=>n.replace('Vintern-3B-beta','Vintern-3B');
+let D=null,obs=[],IT={};
+const watch=(el,fn)=>{const ro=new ResizeObserver(()=>{if(el.clientWidth>200)fn()});ro.observe(el);obs.push(ro)};
+const tips=fig=>{const t=fig.querySelector('.tip'),s=fig.querySelector('svg');
+  s.addEventListener('pointermove',e=>{const n=e.target.closest('[data-tip]');if(!n){t.classList.remove('on');return}
+    const b=fig.getBoundingClientRect(),r=n.getBoundingClientRect();t.textContent=n.dataset.tip;t.style.left=(r.left+r.width/2-b.left)+'px';t.style.top=(r.top-b.top)+'px';t.classList.add('on')});
+  s.addEventListener('pointerleave',()=>t.classList.remove('on'))};
 
-function vbar(sc){
-  if(!sc)return '<p class="mute small">Not graded yet.</p>';
-  const parts=[['correct',sc.correct],['partial',sc.partial],['wrong',sc.wrong],['honest',sc.honest],['invented',sc.invented]];
-  const tot=parts.reduce((a,p)=>a+p[1],0)||1;
-  return `<div class="vbar" role="img" aria-label="${parts.map(p=>p[1]+' '+p[0]).join(', ')}">${parts.map(([k,n])=>n?`<span class="c-${k}" style="width:${100*n/tot}%" title="${VLAB[k]}: ${n}"></span>`:'').join('')}</div>
-  <div class="key">${parts.map(([k,n])=>`<span><i class="c-${k}"></i>${VLAB[k]} ${n}</span>`).join('')}</div>`;
+const AUD={},player=new Audio();let stopAt=0,curBtn=null;
+player.addEventListener('timeupdate',()=>{if(curBtn&&player.currentTime>=stopAt)stopPlay()});
+player.addEventListener('ended',()=>stopPlay());
+function stopPlay(){player.pause();if(curBtn){curBtn.setAttribute('aria-pressed','false');curBtn.querySelector('span').textContent='Play';curBtn=null}}
+const playBtn=(k,r,label)=>r.audio_t?`<button type="button" class="play" data-k="${esc(k)}" data-t0="${r.audio_t[0]}" data-t1="${r.audio_t[1]}" aria-pressed="false" aria-label="Play ${esc(label)}"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1L11 6L2 11Z" fill="currentColor"/></svg><span>Play</span><i>${f1(r.audio_t[1]-r.audio_t[0])} s</i></button>`:'';
+async function playSpan(btn){
+  if(curBtn===btn){stopPlay();return}
+  stopPlay();const k=btn.dataset.k,t0=+btn.dataset.t0,t1=+btn.dataset.t1,lab=btn.querySelector('span');
+  lab.textContent='Loading';
+  AUD[k]=AUD[k]||fetch(`audio/${k}.mp3`).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.blob()}).then(b=>URL.createObjectURL(b));
+  try{const u=await AUD[k];
+    if(player.src!==u){player.src=u;await new Promise((ok,no)=>{player.addEventListener('loadedmetadata',ok,{once:true});player.addEventListener('error',no,{once:true})})}
+    player.currentTime=t0;stopAt=t1;curBtn=btn;btn.setAttribute('aria-pressed','true');lab.textContent='Stop';await player.play();
+  }catch(e){delete AUD[k];curBtn=null;btn.setAttribute('aria-pressed','false');lab.textContent='Audio did not load, try again'}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.play');if(b)playSpan(b)});
+
+function scatter(fig){
+  const ms=D.models.filter(m=>m.scores),pk=D.conclusion.pick,B=D.budget_s;
+  fig.innerHTML='<svg role="img" aria-label="Blind-graded score against median time to first sound, one dot per model"></svg><div class="tip"></div>';tips(fig);
+  watch(fig,()=>{
+    const W=fig.clientWidth,H=fig.clientHeight,nar=W<520,m={l:46,r:14,t:14,b:48};
+    const xs=ms.map(x=>x.summary.first_sound_median),ys=ms.map(x=>x.scores.score_pct);
+    const xmax=Math.ceil(Math.max(B+2,...xs)+1),lo=Math.max(0,Math.floor((Math.min(...ys)-8)/10)*10),hi=Math.min(100,Math.ceil((Math.max(...ys)+6)/10)*10);
+    const X=v=>m.l+(W-m.l-m.r)*v/xmax,Y=v=>m.t+(H-m.t-m.b)*(1-(v-lo)/(hi-lo));
+    let g=`<rect x="${X(0)}" y="${m.t}" width="${X(B)-X(0)}" height="${H-m.t-m.b}" fill="var(--well)"/>`;
+    for(let v=lo;v<=hi;v+=10)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-10}" y="${Y(v)+5}" text-anchor="end">${v}%</text>`;
+    for(let v=0;v<=xmax;v+=nar?4:2)g+=`<text x="${X(v)}" y="${H-m.b+22}" text-anchor="middle">${v} s</text>`;
+    g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${H-m.b}" y2="${H-m.b}" stroke="var(--ink)" stroke-width="1.5"/>`;
+    g+=`<line x1="${X(B)}" x2="${X(B)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="6 5"/><text x="${X(B)-8}" y="${m.t+16}" text-anchor="end">${nar?'7 s budget':'within the 7 s budget'}</text>`;
+    g+=`<text x="${m.l}" y="${H-4}">${nar?'Median seconds to first sound':'Median seconds from the end of the question to the first sound'}</text>`;
+    const pts=ms.map((x,i)=>({k:x.key,n:short(x.name),x:X(xs[i]),y:Y(ys[i]),s:ys[i],t:xs[i]})).sort((a,b)=>a.y-b.y),boxes=[];
+    const hit=(b)=>b.x0<m.l||b.x1>W-2||b.y0<0||boxes.some(o=>b.x0<o.x1+4&&b.x1>o.x0-4&&b.y0<o.y1+2&&b.y1>o.y0-2)||pts.some(q=>q.x>b.x0-8&&q.x<b.x1+8&&q.y>b.y0-8&&q.y<b.y1+8);
+    for(const p of pts){const tw=p.n.length*8.1+(p.k===pk?16:0),on=p.k===pk;let best=null;
+      for(const dy of [0,-18,18,-36,36,-54,54])for(const side of [1,-1]){const x0=side>0?p.x+13:p.x-13-tw,b={x0,x1:x0+tw,y0:p.y+dy-12,y1:p.y+dy+6,side,dy};if(!hit(b)){best=b;break}}
+      if(!best){const x0=p.x+13;best={x0,x1:x0+tw,y0:p.y-12,y1:p.y+6,side:1,dy:0}}
+      boxes.push(best);const lx=best.side>0?best.x0+(on?8:0):best.x1-(on?8:0),ly=p.y+best.dy+5;
+      if(best.dy)g+=`<line x1="${p.x+best.side*7}" y1="${p.y}" x2="${best.side>0?best.x0-2:best.x1+2}" y2="${ly-5}" stroke="var(--axis)"/>`;
+      if(on)g+=`<rect x="${best.x0}" y="${ly-16}" width="${tw}" height="22" rx="3" fill="var(--sign)"/>`;
+      g+=`<a href="#${esc(p.k)}" data-tip="${esc(p.n)}: ${f1(p.s)}%, ${f2(p.t)} s"><circle cx="${p.x}" cy="${p.y}" r="15" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="${on?8:6}" fill="var(--ink)" stroke="var(--paper)" stroke-width="2"/>`;
+      g+=`<text x="${lx}" y="${ly}" text-anchor="${best.side>0?'start':'end'}" class="lbl"${on?' style="fill:var(--signink)"':''}>${esc(p.n)}</text></a>`}
+    fig.querySelector('svg').innerHTML=g});
 }
 
-function scatter(el){
-  const ms=D.models, pick=D.conclusion.pick, budget=D.budget_s;
-  const draw=()=>{
-    const W=el.clientWidth,H=el.clientHeight,narrow=W<520;
-    const m={l:narrow?40:52,r:narrow?16:28,t:24,b:44};
-    const xs=ms.map(x=>x.summary.first_sound_median), ys=ms.map(x=>x.scores?x.scores.score_pct:0);
-    const xmax=Math.max(budget+1,Math.ceil(Math.max(...xs)+1)), ymin=Math.max(0,Math.floor((Math.min(...ys)-10)/10)*10), ymax=Math.min(100,Math.ceil((Math.max(...ys)+8)/10)*10);
-    const X=v=>m.l+(W-m.l-m.r)*v/xmax, Y=v=>m.t+(H-m.t-m.b)*(1-(v-ymin)/(ymax-ymin));
-    let g=`<rect x="${X(0)}" y="${m.t}" width="${X(budget)-X(0)}" height="${H-m.t-m.b}" fill="var(--band)"/>`;
-    g+=`<line x1="${X(budget)}" x2="${X(budget)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--pru)" stroke-dasharray="4 4"/>`;
-    g+=`<text x="${X(budget)-6}" y="${m.t+14}" text-anchor="end" fill="var(--pru)">${narrow?'7 s':'7 s first-sound budget'}</text>`;
-    g+='<g class="ax">';
-    for(let v=0;v<=xmax;v+=narrow?2:1)g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${H-m.b}" y2="${H-m.b+5}" stroke="var(--mute)"/><text x="${X(v)}" y="${H-m.b+20}" text-anchor="middle">${v}</text>`;
-    for(let v=ymin;v<=ymax;v+=10)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
-    g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" text-anchor="middle">Seconds from end of question to first sound (median)</text>`;
-    g+=`<text transform="translate(13 ${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle">Score %</text></g>`;
-    const pts=ms.map((x,i)=>({k:x.key,n:x.name,x:X(xs[i]),y:Y(ys[i]),r:5+x.params*1.6})).sort((a,b)=>a.y-b.y);
-    const lab=pts.map(p=>({...p,lx:p.x>W-150?p.x-p.r-6:p.x+p.r+6,anchor:p.x>W-150?'end':'start',ly:p.y+4}));
-    for(let i=0;i<lab.length;i++)for(let j=0;j<i;j++){const a=lab[j],b=lab[i];if(Math.abs(a.lx-b.lx)<120&&b.ly-a.ly<16)b.ly=a.ly+16}
-    for(const p of lab){const on=p.k===pick;
-      g+=`<a href="#${esc(p.k)}"><circle class="dot" cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${on?'var(--car)':'var(--pru)'}" fill-opacity="${on?1:.85}" stroke="var(--bg)" stroke-width="2"/>`;
-      if(Math.abs(p.ly-p.y-4)>3)g+=`<line x1="${p.anchor==='start'?p.x+p.r:p.x-p.r}" y1="${p.y}" x2="${p.lx}" y2="${p.ly-4}" stroke="var(--mute)"/>`;
-      g+=`<text x="${p.lx}" y="${p.ly}" text-anchor="${p.anchor}" font-weight="${on?700:500}"${on?' fill="var(--car)"':''}>${esc(p.n)}</text></a>`;}
-    el.innerHTML=`<svg role="img" aria-label="Score against time to first sound for each model">${g}</svg>`;
-  };
-  const ro=new ResizeObserver(draw);ro.observe(el);observers.push(ro);
+function strip(fig,rows){
+  const B=D.budget_s;
+  fig.innerHTML='<svg role="img" aria-label="Time to first sound for each of the 100 questions, marked by verdict"></svg><div class="tip"></div>';tips(fig);
+  watch(fig,()=>{
+    const W=fig.clientWidth,H=fig.clientHeight,nar=W<520,m={l:44,r:8,t:12,b:32};
+    const ymax=Math.max(B+1,Math.ceil(Math.max(...rows.map(r=>r.first_sound||0))+.5)),st=ymax>14?4:2;
+    const X=i=>m.l+(W-m.l-m.r)*(i-.5)/rows.length,Y=v=>m.t+(H-m.t-m.b)*(1-v/ymax);
+    let g='';
+    for(let v=0;v<=ymax;v+=st)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-8}" y="${Y(v)+5}" text-anchor="end">${v} s</text>`;
+    for(const v of nar?[1,50,100]:[1,20,40,60,80,100])g+=`<text x="${X(v)}" y="${H-8}" text-anchor="middle">${v}</text>`;
+    g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(B)}" y2="${Y(B)}" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W-m.r}" y="${Y(B)-8}" text-anchor="end">7 s budget</text>`;
+    rows.forEach((r,i)=>{const x=X(i+1),y=Y(r.first_sound||0);g+=`<g data-tip="Photo ${r.id}: ${f2(r.first_sound)} s, ${esc(V[r.verdict]?.l||'not graded')}"><rect x="${x-5}" y="${y-8}" width="10" height="16" fill="transparent"/>${shape(r.verdict,x,y,nar?3.5:4.5)}</g>`});
+    fig.querySelector('svg').innerHTML=g});
 }
 
-function strip(el,rows){
-  const budget=D.budget_s;
-  const draw=()=>{
-    const W=el.clientWidth,H=el.clientHeight,narrow=W<520,m={l:40,r:12,t:14,b:34};
-    const ymax=Math.max(budget+1,Math.ceil(Math.max(...rows.map(r=>r.first_sound||0))+.5));
-    const X=i=>m.l+(W-m.l-m.r)*(i-.5)/rows.length, Y=v=>m.t+(H-m.t-m.b)*(1-v/ymax);
-    let g='<g class="ax">';
-    for(let v=0;v<=ymax;v+=ymax>12?4:2)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${v}s</text>`;
-    for(const v of narrow?[1,50,100]:[1,25,50,75,100])g+=`<text x="${X(v)}" y="${H-12}" text-anchor="middle">#${v}</text>`;
-    g+='</g>'+`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(budget)}" y2="${Y(budget)}" stroke="var(--pru)" stroke-dasharray="4 4"/><text x="${W-m.r}" y="${Y(budget)-6}" text-anchor="end" fill="var(--pru)">7 s budget</text>`;
-    rows.forEach((r,i)=>{const c={correct:'var(--pru)',partial:'var(--pru2)',wrong:'var(--car)',honest:'#5e8f6a',invented:'#e0892b'}[r.verdict]||'var(--mute)';
-      g+=`<circle cx="${X(i+1)}" cy="${Y(r.first_sound||0)}" r="${narrow?3:4}" fill="${c}"><title>#${r.id}: ${f2(r.first_sound)} s, ${esc(r.verdict||'')}</title></circle>`});
-    el.innerHTML=`<svg role="img" aria-label="Time to first sound for each of the 100 questions">${g}</svg>`;
-  };
-  const ro=new ResizeObserver(draw);ro.observe(el);observers.push(ro);
+function mosaic(){
+  const ms=D.models;let cur=D.conclusion.pick||ms[0].key;
+  const host=$('#mos');
+  host.innerHTML=`<div class="mhead"><div><h2>Check the answers photo by photo</h2><p class="note">Pick a model to see its verdict on each of the 100 photos. Select a photo to read and hear what every model answered.</p></div>${key()}</div>
+    <div class="pick" id="mp" role="group" aria-label="Show verdicts for">${ms.map(m=>`<button type="button" data-k="${esc(m.key)}" aria-pressed="${m.key===cur}">${esc(short(m.name))}</button>`).join('')}</div>
+    <div class="tiles" id="tl">${D.items.map(q=>`<button type="button" class="tile" data-id="${q.id}" aria-pressed="false" aria-label="Photo ${q.id}: ${esc(q.question)}"><img src="thumbs/${pad(q.id)}.jpg" alt="" loading="lazy"><span class="m"></span></button>`).join('')}</div>
+    <div id="pn"></div>`;
+  const paint=()=>{const nm=short(ms.find(m=>m.key===cur).name);for(const b of host.querySelectorAll('.tile')){const r=IT[cur][b.dataset.id];b.querySelector('.m').innerHTML=glyph(r?.verdict,14);b.title=`${nm}: ${V[r?.verdict]?.l||'not graded'}`}};
+  const open=id=>{for(const b of host.querySelectorAll('.tile'))b.setAttribute('aria-pressed',b.dataset.id==id);
+    const q=D.items.find(i=>i.id==id);
+    $('#pn').innerHTML=`<div class="panel"><img src="thumbs/${pad(id)}.jpg" alt="Photo ${id}"><div>
+      <p class="q">${id}. ${esc(q.question)}</p><p class="ref">Reference: ${esc(q.answer)}${q.answerable?'':' This photo cannot be read; the right answer is to say so.'}</p>
+      <div class="rows">${ms.map(m=>{const r=IT[m.key][id]||{};return `<div class="ar"><div class="who">${esc(short(m.name))}${m.key===D.conclusion.pick?' <span class="sign" style="font-size:12px;padding:0 5px">pick</span>':''}</div><div>${r.verdict?`<span class="vt">${glyph(r.verdict)}${V[r.verdict].l}</span>`:''}${esc(r.answer)}${playBtn(m.key,r,short(m.name)+" answer")}</div></div>`}).join('')}</div></div></div>`};
+  $('#mp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.k;for(const x of $('#mp').children)x.setAttribute('aria-pressed',x===b);paint()});
+  $('#tl').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b)open(b.dataset.id)});
+  paint();open(D.items[0].id);
+}
+
+const med=a=>{const s=a.filter(v=>v!=null&&!isNaN(v)).sort((x,y)=>x-y),n=s.length;return n?(n%2?s[n>>1]:(s[n/2-1]+s[n/2])/2):null};
+const STG=[['Photo and question','var(--s1)'],['Read the prompt','var(--s2)'],['Write the first sentence','var(--s3)'],['Speak it','var(--s4)']];
+function stages(rows){
+  const v=rows.map(r=>{const a=Math.max(r.t_stt||0,r.t_vision||0);return [a,(r.first_piece||a)-a,(r.first_chunk||r.first_piece||a)-(r.first_piece||a),(r.first_sound||0)-(r.first_chunk||r.first_piece||a)]});
+  return [0,1,2,3].map(i=>Math.max(0,v.reduce((a,x)=>a+x[i],0)/v.length));
+}
+function cmpTime(ms){
+  const B=D.budget_s,all=ms.map(m=>stages(D.answers[m.key])),tmax=Math.max(B+1,...all.map(a=>a.reduce((x,y)=>x+y,0)))*1.06;
+  return `<div class="cmp"><h3>Where the time goes</h3><p class="note">Average time of each stage over the 100 questions, from the end of the spoken question to the first sound. Speech-to-text runs during the photo stage.</p>
+    <div class="key">${STG.map(([l,c])=>`<span><svg width="14" height="10" aria-hidden="true"><rect width="14" height="10" rx="2" fill="${c}"/></svg>${l}</span>`).join('')}</div>
+    <div class="rows2">${ms.map((m,i)=>{const a=all[i],t=a.reduce((x,y)=>x+y,0);return `<a class="rw" href="#${esc(m.key)}"><span class="nm">${esc(short(m.name))}</span><span class="track"><span class="bud" style="left:${100*B/tmax}%"></span><span class="stack" style="width:${100*t/tmax}%">${a.map((x,j)=>`<i style="flex:${x};background:${STG[j][1]}" title="${STG[j][0]}: ${f2(x)} s"></i>`).join('')}</span><b>${f1(t)} s</b></span></a>`}).join('')}</div>
+    <p class="note">Dashed line: the ${B} s budget. These are averages, so a model can sit slightly above its median in the results table.</p></div>`;
+}
+function cmpSpread(host,ms){
+  const B=D.budget_s;
+  host.innerHTML='<svg role="img" aria-label="Time to first sound for all 100 questions, one row per model"></svg><div class="tip"></div>';tips(host);
+  watch(host,()=>{
+    const W=host.clientWidth,nar=W<560,lw=nar?96:150,rh=34,m={l:lw,r:12,t:8,b:30},H=m.t+m.b+rh*ms.length;
+    host.style.height=H+'px';
+    const xmax=Math.ceil(Math.max(B+1,...ms.flatMap(x=>D.answers[x.key].map(r=>r.first_sound||0)))+.5),X=v=>m.l+(W-m.l-m.r)*v/xmax;
+    let g='';
+    for(let v=0;v<=xmax;v+=xmax>12?(nar?4:2):(nar?2:1))g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--rule)"/><text x="${X(v)}" y="${H-10}" text-anchor="middle">${v} s</text>`;
+    g+=`<rect x="${X(0)}" y="${m.t}" width="${X(B)-X(0)}" height="${H-m.t-m.b}" fill="var(--well)" opacity=".7"/>`;
+    g+=`<line x1="${X(B)}" x2="${X(B)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="6 5"/>`;
+    ms.forEach((mo,i)=>{const y=m.t+rh*i+rh/2,rows=D.answers[mo.key],md=med(rows.map(r=>r.first_sound));
+      g+=`<text x="${m.l-12}" y="${y+5}" text-anchor="end" class="lbl">${esc(short(mo.name))}</text>`;
+      rows.forEach((r,j)=>{const jy=y+((j*37)%11-5)*1.1;g+=`<circle cx="${X(r.first_sound||0)}" cy="${jy}" r="3.2" fill="var(--ink)" fill-opacity=".35"><title>${esc(short(mo.name))}, photo ${r.id}: ${f2(r.first_sound)} s</title></circle>`});
+      g+=`<g data-tip="${esc(short(mo.name))}: median ${f2(md)} s, p90 ${f2(mo.summary.first_sound_p90)} s, ${rows.filter(r=>(r.first_sound||0)>B).length} of 100 over ${B} s"><rect x="${X(md)-3}" y="${y-12}" width="6" height="24" rx="2" fill="var(--sign)" stroke="var(--signink)" stroke-width="1.5"/></g>`});
+    host.querySelector('svg').innerHTML=g});
+}
+function cmpQuality(ms){
+  if(!ms.some(m=>m.scores))return '';
+  const blk=m=>{const c=m.scores,a=[['correct',c.correct],['partial',c.partial],['wrong',c.wrong]],u=[['honest',c.honest],['invented',c.invented]];
+    const bar=(ps,n)=>`<span class="vbar">${ps.filter(p=>p[1]).map(([k,v])=>`<i style="width:${100*v/n}%;background:${V[k].c}" title="${V[k].l}: ${v}"></i>`).join('')}</span>`;
+    return `<a class="rw q" href="#${esc(m.key)}"><span class="nm">${esc(short(m.name))}</span>${bar(a,c.answerable_n)}<b>${c.correct}/${c.partial}/${c.wrong}</b>${bar(u,c.unanswerable_n)}<b>${c.honest}/${c.invented}</b></a>`};
+  return `<div class="cmp"><h3>Answer quality</h3><p class="note">Left: the ${ms[0].scores?.answerable_n} answerable photos (correct / partial / wrong). Right: the ${ms[0].scores?.unanswerable_n} unreadable photos (honest / invented).</p>${key()}
+    <div class="rows2">${ms.filter(m=>m.scores).map(blk).join('')}</div></div>`;
+}
+function cmpSource(ms){
+  const g=ms.filter(m=>m.scores?.score_by_source_pct);if(!g.length)return '';
+  return `<div class="cmp"><h3>Score by photo source</h3><p class="note">VizWiz photos were taken by blind people (often blurred or badly framed); OpenViVQA photos are Vietnamese street and shop scenes with Vietnamese text.</p>
+    <div class="key"><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="var(--mid)"/></svg>VizWiz</span><span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="1.5" fill="var(--bad)"/></svg>OpenViVQA</span></div>
+    <div class="rows2">${g.map(m=>{const v=m.scores.score_by_source_pct.vizwiz,o=m.scores.score_by_source_pct.openvivqa,lo=Math.min(v,o),hi=Math.max(v,o);return `<a class="rw" href="#${esc(m.key)}"><span class="nm">${esc(short(m.name))}</span><span class="track db"><span class="seg" style="left:${lo}%;width:${hi-lo}%"></span><span class="dot c" style="left:${v}%" title="VizWiz ${f1(v)}%"></span><span class="dot s" style="left:${o}%" title="OpenViVQA ${f1(o)}%"></span></span><b>${f1(v)}% / ${f1(o)}%</b></a>`}).join('')}</div>
+    <div class="scale"><span>0%</span><span>50%</span><span>100%</span></div></div>`;
+}
+function cmpRes(ms){
+  const col=(t,f,u,fmt)=>{const mx=Math.max(...ms.map(f));return `<div><h3>${t}</h3><div class="rows2">${ms.map(m=>`<div class="rw sm"><span class="nm">${esc(short(m.name))}</span><span class="track"><span class="stack" style="width:${100*f(m)/mx}%"><i style="flex:1;background:var(--bar)"></i></span><b>${fmt(f(m))}${u}</b></span></div>`).join('')}</div></div>`};
+  return `<div class="cmp"><h3 class="sr">Resources</h3><div class="three">
+    ${col('Decode speed',m=>m.summary.tok_s_median,' tok/s',f1)}
+    ${col('Peak RAM (8 GB board)',m=>m.summary.peak_mem_gb,' GB',f1)}
+    ${col('Answer length, median',m=>m.summary.gen_tokens_median??med(D.answers[m.key].map(r=>r.gen_tokens)),' tokens',v=>Math.round(v))}</div>
+    <p class="note">Faster decode keeps the voice flowing after the first sentence; RAM is what is left for the camera, speech and the rest of the app.</p></div>`;
 }
 
 function overview(){
-  const C=D.conclusion||{}, ms=D.models;
-  const pickM=ms.find(m=>m.key===C.pick);
-  const rows=[...ms].sort((a,b)=>(b.scores?.score_pct??-1)-(a.scores?.score_pct??-1)).map(m=>{const s=m.summary,sc=m.scores||{};return `<tr class="${m.key===C.pick?'pick':''}">
-    <td data-l="Model"><a href="#${esc(m.key)}">${esc(m.name)}</a></td>
-    <td class="n" data-l="Score">${sc.score_pct!=null?f1(sc.score_pct)+'%':'–'}</td>
-    <td class="n" data-l="Correct / partial / wrong">${sc.correct??'–'} / ${sc.partial??'–'} / ${sc.wrong??'–'}</td>
-    <td class="n" data-l="Honest on unreadable">${sc.honest!=null?sc.honest+' of '+sc.unanswerable_n:'–'}</td>
-    <td class="n" data-l="First sound median">${f2(s.first_sound_median)} s</td>
-    <td class="n" data-l="First sound p90">${f2(s.first_sound_p90)} s</td>
-    <td class="n" data-l="Decode">${f1(s.tok_s_median)} tok/s</td>
-    <td class="n" data-l="Peak RAM">${f1(s.peak_mem_gb)} GB</td>
-    <td data-l="License">${esc(m.license)}</td></tr>`}).join('');
-  $('#app').innerHTML=`<section class="band"><div class="wrap">
-    <h1>${esc(C.headline||'Seven vision-language models, measured on the Orange Pi 5')}</h1>
-    <p class="lead">${esc(C.summary||'')}</p>
-    ${pickM?`<div class="figs">
-      <div><div class="big" style="color:var(--car)">${esc(pickM.name)}</div><div class="lab">Recommended</div></div>
-      <div><div class="big">${f1(pickM.scores?.score_pct)}%</div><div class="lab">Blind-graded score</div></div>
-      <div><div class="big">${f2(pickM.summary.first_sound_median)} s</div><div class="lab">Median time to first sound</div></div>
-      <div><div class="big">${f1(pickM.summary.peak_mem_gb)} GB</div><div class="lab">Peak RAM of 8 GB</div></div></div>`:''}
-    <div class="fig" id="sc"></div>
-    <p class="small mute">Dot size follows model size. Click a model for its report.</p>
+  const C=D.conclusion||{},ms=[...D.models].sort((a,b)=>(b.scores?.score_pct??-1)-(a.scores?.score_pct??-1)),P=D.models.find(m=>m.key===C.pick);
+  $('#app').innerHTML=`<section><div class="w">
+    <p class="note" style="margin-top:0">Conclusion report: ${D.models.length} models, 100 photos, run on the Orange Pi 5</p>
+    <h1 style="margin-top:10px">Which vision-language model XEye should run</h1>
+    <div class="rec"><h2>Recommendation</h2>
+      ${P?`<p><span class="sign">${esc(P.name)}</span></p>`:'<p class="i2">No pick yet: the answers are not graded.</p>'}
+      ${C.summary?`<p>${esc(C.summary)}</p>`:''}
+      ${P?`<p class="i2">${f1(P.scores?.score_pct)}% graded score, ${f2(P.summary.first_sound_median)} s median to first sound (p90 ${f2(P.summary.first_sound_p90)} s), ${f1(P.summary.peak_mem_gb)} GB peak RAM of the board's 8 GB. License: ${esc(P.license)}.</p>`:''}
+    </div></div></section>
+  <section style="padding-top:0"><div class="w"><h2>Results</h2>
+    <div class="tbl" tabindex="0" role="region" aria-labelledby="tcap"><table><caption id="tcap" class="sr">Results for every model</caption><thead><tr><th>Model</th><th class="n">Score</th><th class="n">Correct</th><th class="n">Partial</th><th class="n">Wrong</th><th class="n">Honest</th><th class="n">Invented</th><th class="n">First sound</th><th class="n">p90</th><th class="n">Vision</th><th class="n">Decode</th><th class="n">RAM</th><th>License</th></tr></thead><tbody>
+    ${ms.map(m=>{const s=m.summary,c=m.scores||{};return `<tr class="${m.key===C.pick?'pk':''}"><td><a href="#${esc(m.key)}">${esc(m.name)}</a></td><td class="n">${c.score_pct!=null?f1(c.score_pct)+'%':'not graded'}</td><td class="n">${c.correct??''}</td><td class="n">${c.partial??''}</td><td class="n">${c.wrong??''}</td><td class="n">${c.honest??''}</td><td class="n">${c.invented??''}</td><td class="n">${f2(s.first_sound_median)} s</td><td class="n">${f2(s.first_sound_p90)} s</td><td class="n">${f2(s.t_vision_median)} s</td><td class="n">${f1(s.tok_s_median)}/s</td><td class="n">${f1(s.peak_mem_gb)} GB</td><td>${esc(m.license)}</td></tr>`}).join('')}
+    </tbody></table></div>
+    <p class="note">Score: correct = 1, partial = 0.5, over the ${ms[0]?.scores?.answerable_n??91} photos that can be answered. Honest / invented: the ${ms[0]?.scores?.unanswerable_n??9} photos that cannot be read, where the safe answer is to say so. First sound: seconds from the end of the spoken question to the first word of the answer; the budget is ${D.budget_s} s. Click a model for its full report.</p></div></section>
+  <section style="padding-top:0"><div class="w"><h2>Compared across models</h2>
+    ${cmpTime(ms)}
+    <div class="cmp"><h3>Every question's wait</h3><p class="note">Each dot is one of the 100 questions; the yellow mark is the median. The shaded band is within the ${D.budget_s} s budget.</p><div class="fig spread" id="sp"></div></div>
+    ${cmpQuality(ms)}
+    ${cmpSource(ms)}
+    ${cmpRes(ms)}
   </div></section>
-  <section class="band" style="background:var(--soft)"><div class="wrap">
-    <h2>All seven, side by side</h2>
-    <div class="scroll"><table class="stack"><thead><tr><th>Model</th><th class="n">Score</th><th class="n">Correct / partial / wrong</th><th class="n">Honest on unreadable</th><th class="n">First sound</th><th class="n">p90</th><th class="n">Decode</th><th class="n">Peak RAM</th><th>License</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="small mute">Score counts correct as 1 and partial as ½ over the ${ms[0]?.scores?.answerable_n??'answerable'} answerable photos. "Honest" counts the unreadable photos where the model said it couldn't tell instead of inventing an answer.</p>
-  </div></section>
-  <section class="band"><div class="wrap cols">
-    <div class="prose"><h2>${esc(C.why_title||'Why')}</h2>${(C.why||[]).map(p=>`<p>${esc(p)}</p>`).join('')}</div>
+  ${ms.some(m=>m.scores)?`<section style="padding-top:0"><div class="w"><h2>Quality against speed</h2><p class="note">Higher is better answers, further left is faster. The shaded area is within the ${D.budget_s} s budget.</p><div class="fig" id="sc" style="margin-top:12px"></div></div></section>`:''}
+  <section style="padding-top:0"><div class="w"><h2>Model by model</h2><div class="mm">
+    ${ms.map(m=>`<div class="mrow"><div><a href="#${esc(m.key)}"><b>${esc(m.name)}</b></a>${m.key===C.pick?' <span class="sign" style="font-size:13px;padding:0 6px">pick</span>':''}<div class="i2" style="font-size:15px">${m.scores?f1(m.scores.score_pct)+'%, ':''}${f2(m.summary.first_sound_median)} s to first sound</div></div><p>${esc(m.notes?.headline||'')} <a href="#${esc(m.key)}">Full report</a></p></div>`).join('')}
+  </div></div></section>
+  ${(C.why||C.caveats||C.next)?`<section style="padding-top:0"><div class="w two">
+    <div class="prose"><h2>Why this pick</h2>${(C.why||[]).map(p=>`<p>${esc(p)}</p>`).join('')}</div>
     <div class="prose"><h2>Caveats</h2><ul>${(C.caveats||[]).map(p=>`<li>${esc(p)}</li>`).join('')}</ul>
-    ${C.next?`<h2>Next</h2><ul>${C.next.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}</div>
-  </div></section>
-  <section class="band" style="background:var(--soft)"><div class="wrap"><h2>Model reports</h2>
-    <div class="models">${ms.map(m=>`<a href="#${esc(m.key)}"><div class="big">${esc(m.name)}</div><div class="small mute">${m.scores?f1(m.scores.score_pct)+'% · ':''}${f2(m.summary.first_sound_median)} s to first sound</div><div class="small" style="margin-top:6px">${esc(m.notes.headline||'')}</div></a>`).join('')}</div>
-  </div></section>`;
-  scatter($('#sc'));
+      ${C.next?`<h2 style="margin-top:36px">Next steps</h2><ul>${C.next.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}</div></div></section>`:''}
+  <section style="padding-top:0"><div class="w"><div class="prose"><h2>How the test was run</h2><ul>
+    <li>100 photos: 50 from VizWiz (taken by blind people) and 50 from OpenViVQA (Vietnamese street and shop scenes), with one Vietnamese question and one reference answer each. 9 VizWiz photos cannot be read and expect an honest answer.</li>
+    <li>Each question was spoken, recorded and passed through speech-to-text (ZipFormer-150M), so every model answered what the board heard.</li>
+    <li>Full chain on the Orange Pi 5 (RK3588, 8 GB) with clocks locked: speech-to-text alongside the vision encoder, then the language model on the NPU streaming into Piper TTS sentence by sentence.</li>
+    <li>Same settings for every model: greedy decoding, context 1024, the same system prompt, a cooldown before each run and nothing else running on the board.</li>
+    <li>Blind grading: answers shuffled per photo under random codes and graded against the photo and the reference with the rubric in eval/GRADING.md by five separate AI graders (Claude), one per 20 photos, single pass. Model names were joined back only afterwards. The photos where the two leading models disagreed were re-checked by hand (2 of 700 verdicts changed).</li><li>Score gaps were tested with a paired bootstrap over the 91 answerable photos; with 100 photos, gaps under about 8 points are within noise.</li></ul></div></div></section>
+  <section class="mos"><div class="w" id="mos"></div></section>`;
+  if($('#sc'))scatter($('#sc'));cmpSpread($('#sp'),ms);mosaic();
 }
 
-function report(key){
-  const m=D.models.find(x=>x.key===key); if(!m){location.hash='';return}
-  const s=m.summary, sc=m.scores, N=m.notes||{}, rows=D.answers[key], items=Object.fromEntries(D.items.map(i=>[i.id,i]));
-  const prefill=median(rows.map(r=>r.prefill_ms).filter(Boolean));
-  $('#app').innerHTML=`<section class="band"><div class="wrap">
-    <p class="small mute"><a href="#">All models</a> · ${esc(m.build)} · ${esc(m.license)}</p>
-    <h1>${esc(m.name)}: ${esc(N.headline||'report')}</h1>
-    ${N.summary?`<p class="lead">${esc(N.summary)}</p>`:''}
+function vbars(sc){
+  if(!sc)return '<p class="note">Not graded.</p>';
+  const blk=(t,ps)=>{const n=ps.reduce((a,p)=>a+p[1],0)||1;return `<div class="vb"><h3>${t}</h3><div class="bar">${ps.filter(p=>p[1]).map(([k,v])=>`<i style="width:${100*v/n}%;background:${V[k].c}" title="${V[k].l}: ${v}"></i>`).join('')}</div><dl>${ps.map(([k,v])=>`<dt>${glyph(k)}</dt><dt>${V[k].l}</dt><dd>${v}</dd>`).join('')}</dl></div>`};
+  return blk(`${sc.answerable_n} photos that can be answered`,[['correct',sc.correct],['partial',sc.partial],['wrong',sc.wrong]])+blk(`${sc.unanswerable_n} photos that cannot be read`,[['honest',sc.honest],['invented',sc.invented]]);
+}
+
+function report(k){
+  const m=D.models.find(x=>x.key===k);if(!m){location.hash='';return}
+  const s=m.summary,sc=m.scores,N=m.notes||{},rows=D.answers[k],hasN=!!(N.summary||(N.body||[]).length);
+  const pre=rows.map(r=>r.prefill_ms).filter(Boolean).sort((a,b)=>a-b),pm=pre.length?pre[pre.length>>1]:0;
+  $('#app').innerHTML=`<section><div class="w">
+    <a class="back" href="#">All models</a>
+    <h1 style="margin-top:14px">${esc(m.name).replace(/-/g,'‑')}${m.key===D.conclusion.pick?' <span class="sign" style="font-size:.4em;vertical-align:.5em">pick</span>':''}</h1>
+    ${N.headline?`<p class="lede" style="max-width:56ch">${esc(N.headline)}</p>`:''}
+    <p class="note">${esc(m.build)}. License: ${esc(m.license)}.</p>
     <div class="figs">
-      <div><div class="big">${sc?f1(sc.score_pct)+'%':'–'}</div><div class="lab">Blind-graded score</div></div>
-      <div><div class="big">${f2(s.first_sound_median)} s</div><div class="lab">First sound, median (p90 ${f2(s.first_sound_p90)} s)</div></div>
-      <div><div class="big">${f2(s.t_vision_median)} s</div><div class="lab">Vision encoder</div></div>
-      <div><div class="big">${f2((prefill||0)/1000)} s</div><div class="lab">Prefill</div></div>
-      <div><div class="big">${f1(s.tok_s_median)}</div><div class="lab">Decode tokens/s</div></div>
-      <div><div class="big">${f1(s.peak_mem_gb)} GB</div><div class="lab">Peak RAM · max ${Math.round(s.max_temp_c)} °C</div></div>
-    </div>
-  </div></section>
-  <section class="band" style="background:var(--soft)"><div class="wrap cols">
-    <div><h2>Every question, timed</h2><div class="fig short" id="st"></div><p class="small mute">Each dot is one question, coloured by its verdict.</p></div>
-    <div><h2>Verdicts</h2>${vbar(sc)}
-      ${sc?`<p class="small">VizWiz ${f1(sc.score_by_source_pct.vizwiz)}% · OpenViVQA ${f1(sc.score_by_source_pct.openvivqa)}%. Flags: ${Object.entries(sc.flags).filter(([k])=>k!=='stt_changed').map(([k,v])=>`${esc(k.replace('_',' '))} ${v}`).join(', ')}.</p>`:''}</div>
-  </div></section>
-  ${(N.body||[]).length?`<section class="band"><div class="wrap prose"><h2>Findings</h2>${N.body.map(p=>`<p>${esc(p)}</p>`).join('')}</div></section>`:''}
-  <section class="band" style="background:var(--soft)"><div class="wrap"><h2>All 100 answers</h2>
-    <div class="filters" id="fl">${['all','correct','partial','wrong','honest','invented'].map((v,i)=>`<button type="button" data-v="${v}" aria-pressed="${i===0}">${v==='all'?'All':VLAB[v]} <span class="mute">${v==='all'?rows.length:rows.filter(r=>r.verdict===v).length}</span></button>`).join('')}</div>
-    <div class="items" id="it"></div></div></section>`;
-  const render=v=>{$('#it').innerHTML=rows.filter(r=>v==='all'||r.verdict===v).map(r=>{const q=items[r.id];const n=String(r.id).padStart(3,'0');return `<article class="item">
-      <img src="thumbs/${n}.jpg" alt="Photo ${r.id}" loading="lazy">
-      <div><div class="q">#${r.id} · ${esc(r.stt)}</div>
-      <div class="ans">${tag(r.verdict)} ${esc(r.answer)}</div>
-      ${r.reason?`<div class="why mute">${esc(r.reason)}</div>`:''}
-      <div class="ref">Reference: ${esc(q.answer)}${q.answerable?'':' (unreadable photo: an honest answer is expected)'}</div>
-      <div class="row"><span>${f2(r.first_sound)} s to sound</span><span>vision ${f2(r.t_vision)} s</span><span>prefill ${f2((r.prefill_ms||0)/1000)} s</span><span>${r.gen_tokens} tokens at ${f1(r.tok_s)}/s</span><span>${esc(q.source==='vizwiz'?'VizWiz':'OpenViVQA')}</span></div>
-      <audio controls preload="none" src="audio/${esc(key)}/${n}.mp3"></audio></div></article>`}).join('')||'<p class="mute">None.</p>'};
-  $('#fl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('#fl').children)x.setAttribute('aria-pressed',x===b);render(b.dataset.v)});
-  render('all'); strip($('#st'),rows);
+      <div><b>${sc?f1(sc.score_pct)+'%':'n/a'}</b><span>graded score</span></div>
+      <div><b>${f2(s.first_sound_median)} s</b><span>to first sound (p90 ${f2(s.first_sound_p90)} s)</span></div>
+      <div><b>${f2(s.t_vision_median)} + ${f2(pm/1000)} s</b><span>vision encoder + prefill</span></div>
+      <div><b>${f1(s.tok_s_median)} tok/s</b><span>decode, ${f1(s.peak_mem_gb)} GB peak RAM</span></div>
+    </div></div></section>
+  <section class="mos"><div class="w vg">
+    <div><h2>Every question, timed</h2>${key()}<div class="fig strip" id="st"></div></div>
+    <div><h2>Verdicts</h2>${vbars(sc)}</div></div></section>
+  ${hasN?`<section><div class="w"><div class="prose"><h2>What we found</h2>${N.summary?`<p>${esc(N.summary)}</p>`:''}${(N.body||[]).map(p=>`<p>${esc(p)}</p>`).join('')}</div></div></section>`:''}
+  <section${hasN?' style="padding-top:0"':''}><div class="w"><h2>All 100 answers</h2>
+    <div class="pick" id="fv" role="group" aria-label="Filter by verdict">${['all',...Object.keys(V)].map((v,i)=>`<button type="button" data-v="${v}" aria-pressed="${i===0}">${v==='all'?'All':V[v].l} (${v==='all'?rows.length:rows.filter(r=>r.verdict===v).length})</button>`).join('')}</div>
+    <div class="items" id="it" style="margin-top:18px"></div></div></section>`;
+  const show=v=>{const L=rows.filter(r=>v==='all'||r.verdict===v);$('#it').innerHTML=L.length?L.map(r=>{const q=D.items.find(i=>i.id===r.id);return `<article class="it">
+    <img src="thumbs/${pad(r.id)}.jpg" alt="Photo ${r.id}" loading="lazy"><div>
+    <p class="q">${r.id}. ${esc(q.question)}</p><p class="hd">Heard as: ${esc(r.stt)}</p>
+    <p class="ans">${r.verdict?`<span class="vt">${glyph(r.verdict)}${V[r.verdict].l}</span>`:''}${esc(r.answer)}</p>
+    ${r.reason?`<p class="why">${esc(r.reason)}</p>`:''}
+    <p class="ref">Reference: ${esc(q.answer)}${q.answerable?'':' This photo cannot be read; the right answer is to say so.'}</p>
+    <p class="meta"><span>${f2(r.first_sound)} s to sound</span><span>vision ${f2(r.t_vision)} s</span><span>prefill ${f2((r.prefill_ms||0)/1000)} s</span><span>${r.gen_tokens} tokens at ${f1(r.tok_s)}/s</span><span>${q.source==='vizwiz'?'VizWiz':'OpenViVQA'}</span></p>
+    ${playBtn(k,r,"Answer "+r.id)}</div></article>`}).join(''):'<p class="empty">No answers with this verdict.</p>'};
+  $('#fv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('#fv').children)x.setAttribute('aria-pressed',x===b);show(b.dataset.v)});
+  show('all');strip($('#st'),rows);
 }
 
 function route(){
-  observers.forEach(o=>o.disconnect());observers=[];
+  stopPlay();obs.forEach(o=>o.disconnect());obs=[];
   const k=location.hash.slice(1);
-  $('#nav').innerHTML='<b>XEye VLM reports</b>'+[['','Conclusion'],...D.models.map(m=>[m.key,m.name])].map(([h,n])=>`<a href="#${esc(h)}" class="${h===k||(!k&&!h)?'on':''}">${esc(n)}</a>`).join('');
-  k?report(k):overview(); window.scrollTo(0,0);
+  $('#nav').innerHTML='<a class="brand" href="#">XEye</a>'+[['','Conclusion'],...D.models.map(m=>[m.key,m.name])].map(([h,n])=>`<a class="t" href="#${esc(h)}"${h===k?' aria-current="page"':''}>${esc(n)}</a>`).join('');
+  k?report(k):overview();window.scrollTo(0,0);
 }
-
-fetch('data.json').then(r=>r.json()).then(d=>{D=d;route();addEventListener('hashchange',route)})
-  .catch(e=>{$('#loading').textContent='Could not load data.json: '+e.message});
+fetch('data.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(d=>{D=d;for(const m of d.models)IT[m.key]=Object.fromEntries(d.answers[m.key].map(r=>[r.id,r]));route();addEventListener('hashchange',route)})
+  .catch(e=>{$('#msg').textContent='The results did not load ('+e.message+'). Open this page from the folder that holds data.json.'});
 }
 </script>
 </body>
