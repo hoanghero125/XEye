@@ -31,3 +31,6 @@ Thumbs.db
 *.log
 
 test_camera.sh
+
+# NPU runtimes fetched by setup.sh
+lib/
