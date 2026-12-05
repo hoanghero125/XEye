@@ -32,7 +32,7 @@ from bench_vlm import SYSTEM_PROMPT, MemPeak, fmt_bytes  # noqa: E402
 from stt_zipformer import ZipformerSTT  # noqa: E402
 from textproc import Chunker  # noqa: E402
 from tts_piper import SAMPLE_RATE, PiperTTS  # noqa: E402
-from vlm_rk import MODELS, RKLLM, VisionEncoder, model_paths  # noqa: E402
+from vlm_rk import LIB_DIR, MODELS, QWEN_POSTFIX, RKLLM, VisionEncoder, model_paths  # noqa: E402
 
 PIPER_MODEL = ROOT / "models/piper/vi_VN-csa-voice-piper-v3-medium.onnx"
 DEFAULT_QUESTION = "Mô tả những gì bạn thấy."
@@ -72,7 +72,7 @@ def one(stt, enc, llm, tts, image_tags, pcm, sr, image):
     worker.start()
     chunker, text, t_first_piece, t_first_chunk = Chunker(merge_under=0), [], None, None
     try:
-        for piece in llm.stream(question, embed, enc.n_tokens, image_tags=image_tags):
+        for piece in llm.stream(question, embed, enc.n_tokens, image_size=enc.size, image_tags=image_tags):
             t_first_piece = t_first_piece or time.time() - t_ready
             text.append(piece)
             for c in chunker.feed(piece):
@@ -130,6 +130,7 @@ def main():
     parser.add_argument("--piper-cores", default="4,5")
     parser.add_argument("--piper-threads", type=int, default=2)
     parser.add_argument("--ctx", type=int, default=1024)
+    parser.add_argument("--base-domain-id", type=int, default=1)
     args = parser.parse_args()
 
     llm_path, vision_path, tags = model_paths(args.model)
@@ -144,8 +145,12 @@ def main():
     with MemPeak() as mem:
         t0 = time.time()
         stt = ZipformerSTT()
-        enc = VisionEncoder(vision_path)
-        llm = RKLLM(llm_path, SYSTEM_PROMPT, cpus_mask=args.llm_mask, max_context_len=args.ctx)
+        enc = VisionEncoder(vision_path, size=MODELS[args.model].get("image_size", VisionEncoder.SIZE))
+        llm = RKLLM(llm_path, SYSTEM_PROMPT, cpus_mask=args.llm_mask, max_context_len=args.ctx,
+                    lib_path=str(LIB_DIR / MODELS[args.model].get("runtime", "librkllmrt.so")),
+                    base_domain_id=args.base_domain_id,
+                    prompt_postfix=MODELS[args.model].get("postfix", QWEN_POSTFIX),
+                    native_template=MODELS[args.model].get("native_template", False))
         tts = PiperTTS(str(PIPER_MODEL), cores={int(c) for c in args.piper_cores.split(",")},
                        threads=args.piper_threads)
         print(f"[load] {args.model} in {time.time()-t0:.1f}s, {fmt_bytes(MemPeak.used())} used, "

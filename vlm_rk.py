@@ -125,12 +125,17 @@ class RKLLMCallback(C.Structure):
 # ── Vision encoder ───────────────────────────────────────────────────────────
 
 class VisionEncoder:
-    """Qwen3-VL vision encoder (.rknn). Image → (n_tokens, n_outputs*dim) float32 embedding."""
+    """VLM vision encoder (.rknn). Image → (n_tokens, n_outputs*dim) float32 embedding.
+
+    `size` must match the encoder's fixed input (448 for every model here); RKNNLite rejects
+    other sizes with RKNN_ERR_PARAM_INVALID.
+    """
     SIZE = 448
     PAD = (127, 127, 127)
 
-    def __init__(self, model_path: str, core_mask=None):
+    def __init__(self, model_path: str, core_mask=None, size: int = SIZE):
         from rknnlite.api import RKNNLite
+        self.size = size
         self.rknn = RKNNLite(verbose=False)
         if self.rknn.load_rknn(model_path) != 0:
             raise RuntimeError(f"load_rknn failed: {model_path}")
@@ -140,16 +145,15 @@ class VisionEncoder:
         self.n_tokens = 0
         self.raw_shapes: list[tuple] = []
 
-    @classmethod
-    def preprocess(cls, image: Image.Image) -> np.ndarray:
-        """Pad to a centred square with grey, resize to 448 bilinear → uint8 NHWC [1,448,448,3].
+    def preprocess(self, image: Image.Image) -> np.ndarray:
+        """Pad to a centred square with grey, resize bilinear → uint8 NHWC [1,size,size,3].
         Mean/std normalisation is baked into the .rknn, so pixels stay 0-255."""
         img = image.convert("RGB")
         w, h = img.size
         side = max(w, h)
-        canvas = Image.new("RGB", (side, side), cls.PAD)
+        canvas = Image.new("RGB", (side, side), self.PAD)
         canvas.paste(img, ((side - w) // 2, (side - h) // 2))
-        canvas = canvas.resize((cls.SIZE, cls.SIZE), Image.BILINEAR)
+        canvas = canvas.resize((self.size, self.size), Image.BILINEAR)
         return np.asarray(canvas, dtype=np.uint8)[None]
 
     def encode(self, image: Image.Image) -> np.ndarray:
@@ -176,6 +180,7 @@ class VisionEncoder:
 # for comparison.
 QWEN_TAGS = ("<|vision_start|>", "<|vision_end|>", "<|image_pad|>")
 INTERNVL_TAGS = ("<img>", "</img>", "<IMG_CONTEXT>")
+NO_THINK_POSTFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 MODELS_DIR = ROOT / "models"
 MODELS = {
     "qwen3vl-4b": {"llm": "qwen3vl/v1.3.1/RK3588/Qwen3-VL-4B-Instruct_RK3588_w8a8.rkllm",
@@ -190,6 +195,17 @@ MODELS = {
     "internvl35-4b": {"llm": "internvl35_4b/internvl3_5-4b-instruct_w8a8_rk3588.rkllm",
                       "vision": "internvl35_4b/internvl3_5-4b_vision_rk3588.rknn",
                       "image_tags": INTERNVL_TAGS, "image_tags_alt": QWEN_TAGS},
+    # Qwen3.5 is natively multimodal (no separate "-VL" line); HanzoHuang builds, RKLLM toolkit 1.3.0.
+    # STATUS 2026-12-05: NOT USABLE with these prebuilt files. The 2B ignores the image entirely
+    # (a meeting-room photo and a plain grey image both get "trees and blue sky") with the model's
+    # built-in template or ChatML, on runtime 1.3.0 or 1.3.1; the 4B fails on the NPU
+    # ("matmul(w8a8) run failed", NPU soft resets). Settings below are the last ones tried.
+    "qwen35-2b": {"llm": "qwen35_2b/RK3588/Qwen3.5-2B_RK3588_w8a8.rkllm",
+                  "vision": "qwen35_2b/RK3588/Qwen3.5-2B_vision_RK3588.rknn",
+                  "image_tags": QWEN_TAGS, "native_template": True, "runtime": "librkllmrt-1.3.0.so"},
+    "qwen35-4b": {"llm": "qwen35_4b/RK3588/Qwen3.5-4B_RK3588_w8a8.rkllm",
+                  "vision": "qwen35_4b/RK3588/Qwen3.5-4B_vision_RK3588.rknn",
+                  "image_tags": QWEN_TAGS, "native_template": True, "runtime": "librkllmrt-1.3.0.so"},
 }
 
 
@@ -213,7 +229,8 @@ class RKLLM:
     def __init__(self, model_path: str, system_prompt: str, lib_path: str = str(LIB_DIR / "librkllmrt.so"),
                  base_domain_id: int = 1, max_context_len: int = 2048, max_new_tokens: int = 128,
                  top_k: int = 1, repeat_penalty: float = 1.1,
-                 cpus_mask: int = (1 << 5) | (1 << 6) | (1 << 7)):
+                 cpus_mask: int = (1 << 5) | (1 << 6) | (1 << 7), prompt_postfix: str = QWEN_POSTFIX,
+                 native_template: bool = False):
         # RKLLM requires enabled CPUs >= NPU cores in use (3): "The number of enabled CPUs must be
         # greater than or equal to the number of NPU cores". The spec's CPU6|CPU7 is rejected.
         self.lib = C.CDLL(lib_path)
@@ -254,9 +271,10 @@ class RKLLM:
         if ret != 0:
             raise RuntimeError(f"rkllm_init failed ({ret})")
 
+        self._inline_system = system_prompt if native_template else ""
         self._template = [s.encode() for s in
-                          (f"<|im_start|>system\n{system_prompt}<|im_end|>\n", QWEN_PREFIX, QWEN_POSTFIX)]
-        ret = self.lib.rkllm_set_chat_template(self.handle, *self._template)
+                          (f"<|im_start|>system\n{system_prompt}<|im_end|>\n", QWEN_PREFIX, prompt_postfix)]
+        ret = 0 if native_template else self.lib.rkllm_set_chat_template(self.handle, *self._template)
         if ret != 0:
             raise RuntimeError(f"rkllm_set_chat_template failed ({ret})")
 
@@ -301,7 +319,8 @@ class RKLLM:
             inp.prompt_input = prompt
         else:
             embed = np.ascontiguousarray(image_embed, dtype=np.float32)
-            prompt = ("<image>" + question).encode()
+            text = f"{self._inline_system}\n{question}" if self._inline_system else question
+            prompt = ("<image>" + text).encode()
             tags = tuple(t.encode() for t in image_tags)
             keep += [embed, prompt, *tags]
             inp.input_type = RKLLM_INPUT_MULTIMODAL

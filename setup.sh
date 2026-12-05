@@ -31,6 +31,8 @@ fetch() {   # fetch URL DEST — skip if already present
     if [ -s "$2" ]; then echo "    [skip] $(basename "$2")"; else curl -fL --retry 3 -o "$2" "$1"; fi
 }
 fetch "$RKLLM_RAW/rkllm-runtime/Linux/librkllm_api/aarch64/librkllmrt.so" "$LIB/librkllmrt.so"
+# Qwen3.5 builds were converted with toolkit 1.3.0 and need the matching runtime (see vlm_rk.MODELS)
+fetch "https://raw.githubusercontent.com/airockchip/rknn-llm/release-v1.3.0/rkllm-runtime/Linux/librkllm_api/aarch64/librkllmrt.so" "$LIB/librkllmrt-1.3.0.so"
 fetch "$RKLLM_RAW/rkllm-runtime/Linux/librkllm_api/include/rkllm.h"       "$LIB/rkllm.h"
 fetch "$RKLLM_RAW/scripts/fix_freq_rk3588.sh"                              "$LIB/fix_freq_rk3588.sh"
 fetch "$RKNN_RAW/rknpu2/runtime/Linux/librknn_api/aarch64/librknnrt.so"    "$LIB/librknnrt.so"
