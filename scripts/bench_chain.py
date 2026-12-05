@@ -8,6 +8,7 @@ STT is not run: it executes on the CPU while the vision encoder runs on the NPU 
 well before it (0.05-0.11 s on 1.8 s of audio), so it adds nothing to first sound.
 """
 import argparse
+import json
 import queue
 import statistics
 import sys
@@ -77,7 +78,10 @@ def one_query(enc, llm, tts, image, question, merge_under=40):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("image")
+    parser.add_argument("image", nargs="?", help="single image (with --runs crop/mirror variants)")
+    parser.add_argument("--eval", type=Path, metavar="MANIFEST",
+                        help="run once per image in data/eval/manifest.jsonl instead")
+    parser.add_argument("--out", type=Path, help="write per-image results as JSONL")
     parser.add_argument("--question", default="Mô tả khung cảnh trước mặt tôi.")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--llm-mask", type=lambda s: int(s, 0), default=0xE0)
@@ -87,6 +91,12 @@ def main():
     parser.add_argument("--ctx", type=int, default=2048, help="RKLLM max_context_len")
     args = parser.parse_args()
     piper_cores = {int(c) for c in args.piper_cores.split(",")}
+    if bool(args.image) == bool(args.eval):
+        parser.error("give either an image or --eval MANIFEST")
+    if args.eval:
+        entries = [json.loads(line) for line in args.eval.read_text(encoding="utf-8").splitlines()]
+        jobs = [(e, Image.open(args.eval.parent / "images" / e["file"])) for e in entries]
+    out = open(args.out, "w", encoding="utf-8") if args.out else None
 
     with MemPeak() as mem:
         llm = RKLLM(str(LLM_MODEL), SYSTEM_PROMPT, cpus_mask=args.llm_mask, max_context_len=args.ctx)
@@ -95,14 +105,23 @@ def main():
         print(f"[load] all models, {fmt_bytes(MemPeak.used())} used; "
               f"llm mask {args.llm_mask:#x}, piper cores {sorted(piper_cores)} x{args.piper_threads}, "
               f"merge_under {args.merge_under}, ctx {args.ctx}")
-        base = Image.open(args.image)
-        one_query(enc, llm, tts, variant(base, 11), args.question)      # warm-up (unused crop), not counted
+        if args.eval:
+            one_query(enc, llm, tts, jobs[-1][1], args.question)        # warm-up, not counted
+        else:
+            base = Image.open(args.image)
+            jobs = [({"file": f"variant_{i}"}, variant(base, i)) for i in range(args.runs)]
+            one_query(enc, llm, tts, variant(base, 11), args.question)  # warm-up (unused crop)
 
         results = []
-        for run in range(args.runs):
-            r = one_query(enc, llm, tts, variant(base, run), args.question, args.merge_under)
+        for run, (entry, image) in enumerate(jobs):
+            r = one_query(enc, llm, tts, image, args.question, args.merge_under)
+            r["temp_c"] = max(int(t.read_text()) for t in
+                              Path("/sys/class/thermal").glob("thermal_zone*/temp")) / 1000
             results.append(r)
-            print(f"\n[run {run+1}] {r['text']}")
+            if out:
+                out.write(json.dumps({**entry, **r}, ensure_ascii=False) + "\n")
+                out.flush()
+            print(f"\n[run {run+1}] {entry['file']}  {r['temp_c']:.0f}°C\n  {r['text']}")
             print(f"  chunks: {r['chunks']}")
             print(f"  vision {r['vision']:.2f}s | first piece {r['first_piece']:.2f}s | "
                   f"first chunk {r['first_chunk']:.2f}s | FIRST SOUND {r['first_sound']:.2f}s | "
@@ -111,6 +130,9 @@ def main():
                   f"decode {r['tok_s']:.2f} tok/s with Piper running | Piper RTF {r['rtf']:.2f}")
 
         med = lambda k: statistics.median(r[k] for r in results)  # noqa: E731
+        p90 = lambda k: sorted(r[k] for r in results)[int(0.9 * (len(results) - 1))]  # noqa: E731
+        print("\n[p90] first sound {:.2f}s | max gap {:.2f}s | max temp {:.0f}°C".format(
+            p90("first_sound"), p90("max_gap"), max(r["temp_c"] for r in results)))
         print("\n[median] first sound {:.2f}s (≤ 7.0) | decode {:.2f} tok/s (≥ 6.0) | "
               "Piper RTF {:.2f} (≤ 0.30) | max gap {:.2f}s (≤ 1.0)".format(
                   med("first_sound"), med("tok_s"), med("rtf"), med("max_gap")))

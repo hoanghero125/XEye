@@ -23,3 +23,6 @@ python-multipart
 
 # Tests
 pytest
+
+# Eval set — scripts/make_eval_set.py reads the VizWiz parquet shard
+pyarrow

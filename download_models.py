@@ -1,7 +1,7 @@
 """Download all models. Run once — after this, the server works fully offline."""
 import os
 
-from huggingface_hub import snapshot_download, hf_hub_download
+from huggingface_hub import hf_hub_download
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -26,19 +26,24 @@ else:
     for filename in vlm_files:
         hf_hub_download(repo_id=VLM_REPO, filename=f"{VLM_SUB}/{filename}", local_dir=vlm_dir)
 
-# STT — ZipFormer-30M RNNT int8
+# STT — ZipFormer-150M CR-CTC-RNNT int8 (replaced the 30M: 3.3% vs 4.3% WER on the 100 recorded
+# eval questions, fixing meaning-changing errors; +150 MB RAM, decode ~0.1 s, hidden behind the
+# vision encoder). Only the int8 ONNX files — the repo also holds a 2.4 GB PyTorch checkpoint.
+STT_REPO  = "hynt/ZipFormer-150M-CR-CTC-RNNT-6000h"
 stt_dir   = os.path.join(ROOT, "models", "stt")
 stt_files = [
-    "encoder-epoch-20-avg-10.int8.onnx",
-    "decoder-epoch-20-avg-10.int8.onnx",
-    "joiner-epoch-20-avg-10.int8.onnx",
+    "encoder-epoch-11-avg-2.int8.onnx",
+    "decoder-epoch-11-avg-2.int8.onnx",
+    "joiner-epoch-11-avg-2.int8.onnx",
     "config.json",
+    "bpe.model",
 ]
 if have(stt_dir, stt_files):
     print("\n[skip] STT — already downloaded.")
 else:
-    print("\n==> Downloading STT (ZipFormer-30M RNNT int8) ...")
-    snapshot_download(repo_id="hynt/Zipformer-30M-RNNT-6000h", local_dir=stt_dir)
+    print("\n==> Downloading STT (ZipFormer-150M CR-CTC-RNNT int8, ~150 MB) ...")
+    for filename in stt_files:
+        hf_hub_download(repo_id=STT_REPO, filename=filename, local_dir=stt_dir)
 
 # TTS — Piper CSA v3 Vietnamese (5 speakers; speaker 0 = Ngọc Lan)
 TTS_REPO  = "CakeByVPBank/piper-v3-vietnamese-5speakers"
