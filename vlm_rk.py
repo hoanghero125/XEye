@@ -203,11 +203,16 @@ MODELS = {
     "qwen35-2b": {"llm": "qwen35_2b_ours/Qwen3.5-2B_w8a8_rk3588.rkllm",
                   "vision": "qwen35_2b_ours/Qwen3.5-2B_vision_rk3588.rknn",
                   "image_tags": QWEN_TAGS, "postfix": NO_THINK_POSTFIX},
-    # NOT USABLE: the prebuilt HanzoHuang 4B fails on the NPU ("matmul(w8a8) run failed", NPU soft
-    # resets) on runtime 1.3.0 or 1.3.1. Not converted ourselves yet.
-    "qwen35-4b": {"llm": "qwen35_4b/RK3588/Qwen3.5-4B_RK3588_w8a8.rkllm",
-                  "vision": "qwen35_4b/RK3588/Qwen3.5-4B_vision_RK3588.rknn",
-                  "image_tags": QWEN_TAGS, "native_template": True, "runtime": "librkllmrt-1.3.0.so"},
+    # The prebuilt HanzoHuang 4B failed on the NPU ("matmul(w8a8) run failed", NPU soft resets);
+    # this is our own conversion, same recipe as the 2B.
+    "qwen35-4b": {"llm": "qwen35_4b_ours/Qwen3.5-4B_w8a8_rk3588.rkllm",
+                  "vision": "qwen35_4b_ours/Qwen3.5-4B_vision_rk3588.rknn",
+                  "image_tags": QWEN_TAGS, "postfix": NO_THINK_POSTFIX},
+    # Vintern-3B-beta (5CD-AI): InternViT-300M + Qwen2.5-3B, tuned on Vietnamese; ChatML template.
+    # Our conversion with scripts/convert_vintern.sh. Non-commercial license (Qwen Research).
+    "vintern-3b": {"llm": "vintern3b/Vintern-3B-beta_w8a8_rk3588.rkllm",
+                   "vision": "vintern3b/Vintern-3B-beta_vision_rk3588.rknn",
+                   "image_tags": INTERNVL_TAGS},
 }
 
 

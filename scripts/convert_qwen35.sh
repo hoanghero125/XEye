@@ -61,8 +61,11 @@ venv-llm/bin/python -c "from huggingface_hub import snapshot_download; snapshot_
 D=rknn-llm/examples/multimodal_model_demo
 cd "$D"
 log "5/7 vision -> ONNX -> RKNN (448x448)"
-[ -s onnx/qwen3.5_vision.onnx ] || \
+# export_vision.py always writes onnx/qwen3.5_vision.onnx; reuse it only if it is this model's
+if [ ! -s onnx/qwen3.5_vision.onnx ] || [ "$(cat onnx/.model 2>/dev/null)" != "$MODEL_ID" ]; then
   ../../../venv-llm/bin/python export/export_vision.py --path "$W/$NAME" --model_name qwen3.5 --height 448 --width 448
+  echo "$MODEL_ID" > onnx/.model
+fi
 ../../../venv-rknn/bin/python export/export_vision_rknn.py --path ./onnx/qwen3.5_vision.onnx --model_name qwen3.5 --height 448 --width 448 --target-platform rk3588
 cp rknn/qwen3.5_vision_rk3588.rknn "$W/out/${NAME}_vision_rk3588.rknn"
 
