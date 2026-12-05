@@ -59,12 +59,17 @@ def one_query(enc, llm, tts, image, question, merge_under=40):
     chunks.put(None)
     worker.join()
 
-    # Playback simulation: chunk i can start when it is synthesised and chunk i-1 has finished.
+    # Playback simulation: chunk i can start when it is synthesised and chunk i-1 has finished,
+    # plus the planned pause after a sentence (the player inserts it between chunks). A gap is
+    # only the silence beyond that planned pause.
+    def play_s(chunk, audio_s):
+        return audio_s + (tts.sentence_silence if chunk.rstrip()[-1:] in ".!?…" else 0.0)
+
     first_sound = synth[0][1]
-    end, gaps = first_sound + synth[0][2], []
-    for _, done, audio_s, _ in synth[1:]:
+    end, gaps = first_sound + play_s(synth[0][0], synth[0][2]), []
+    for chunk, done, audio_s, _ in synth[1:]:
         gaps.append(max(0.0, done - end))
-        end = max(end, done) + audio_s
+        end = max(end, done) + play_s(chunk, audio_s)
     p = llm.last_perf
     return {
         "text": "".join(text), "chunks": [s[0] for s in synth],

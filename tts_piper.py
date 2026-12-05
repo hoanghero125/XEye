@@ -1,4 +1,9 @@
-"""Piper TTS (CSA v3 Vietnamese, speaker 0 "Ngọc Lan") on a pinned pair of CPU cores."""
+"""Piper TTS (CSA v3 Vietnamese) on pinned CPU cores.
+
+Voice chosen by the owner by ear (2026-12-05): speaker 1 "Minh Anh", length_scale 1.2 (the model
+card's value for this speaker), 0.5 s between sentences. Raising length_scale further stretched
+every syllable and sounded unnatural; the rushed feel came from sentences running together.
+"""
 import json
 import os
 from contextlib import contextmanager
@@ -31,9 +36,13 @@ class PiperTTS:
     sample_rate = SAMPLE_RATE
 
     def __init__(self, model_path: str, cores: set[int] = frozenset({4, 5}), threads: int = 2,
-                 speaker_id: int = 0, length_scale: float = 1.0, noise_scale: float = 0.667,
-                 noise_w_scale: float = 0.8):
+                 speaker_id: int = 1, length_scale: float = 1.2, noise_scale: float = 0.667,
+                 noise_w_scale: float = 0.8, sentence_silence: float = 0.5):
         self.cores = set(cores)
+        self.sentence_silence = sentence_silence
+        # Piper's synthesize() puts no pause between sentences, so they run together and the
+        # speech sounds rushed; raising length_scale instead stretches every syllable.
+        self._gap = b"\x00\x00" * int(SAMPLE_RATE * sentence_silence)
         # PiperVoice.load() has no thread option, so the session is built by hand.
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads
@@ -56,4 +65,4 @@ class PiperTTS:
             chunks = list(self.voice.synthesize(norm, self.syn))
         if chunks and chunks[0].sample_rate != SAMPLE_RATE:
             raise RuntimeError(f"voice is {chunks[0].sample_rate} Hz, expected {SAMPLE_RATE}")
-        return b"".join(c.audio_int16_bytes for c in chunks)
+        return self._gap.join(c.audio_int16_bytes for c in chunks)
