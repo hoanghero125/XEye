@@ -195,14 +195,16 @@ MODELS = {
     "internvl35-4b": {"llm": "internvl35_4b/internvl3_5-4b-instruct_w8a8_rk3588.rkllm",
                       "vision": "internvl35_4b/internvl3_5-4b_vision_rk3588.rknn",
                       "image_tags": INTERNVL_TAGS, "image_tags_alt": QWEN_TAGS},
-    # Qwen3.5 is natively multimodal (no separate "-VL" line); HanzoHuang builds, RKLLM toolkit 1.3.0.
-    # STATUS 2026-12-05: NOT USABLE with these prebuilt files. The 2B ignores the image entirely
-    # (a meeting-room photo and a plain grey image both get "trees and blue sky") with the model's
-    # built-in template or ChatML, on runtime 1.3.0 or 1.3.1; the 4B fails on the NPU
-    # ("matmul(w8a8) run failed", NPU soft resets). Settings below are the last ones tried.
-    "qwen35-2b": {"llm": "qwen35_2b/RK3588/Qwen3.5-2B_RK3588_w8a8.rkllm",
-                  "vision": "qwen35_2b/RK3588/Qwen3.5-2B_vision_RK3588.rknn",
-                  "image_tags": QWEN_TAGS, "native_template": True, "runtime": "librkllmrt-1.3.0.so"},
+    # Qwen3.5 is natively multimodal (no separate "-VL" line). The prebuilt HanzoHuang 2B (toolkit
+    # 1.3.0) ignored the image entirely (a meeting-room photo and a plain grey image both got "trees
+    # and blue sky"), so the 2B is our own conversion with scripts/convert_qwen35.sh (rkllm-toolkit
+    # 1.3.1, w8a8, the 20 bundled calibration samples): it describes the meeting room and says a grey
+    # image has nothing to describe. ChatML with an empty <think> block keeps thinking off.
+    "qwen35-2b": {"llm": "qwen35_2b_ours/Qwen3.5-2B_w8a8_rk3588.rkllm",
+                  "vision": "qwen35_2b_ours/Qwen3.5-2B_vision_rk3588.rknn",
+                  "image_tags": QWEN_TAGS, "postfix": NO_THINK_POSTFIX},
+    # NOT USABLE: the prebuilt HanzoHuang 4B fails on the NPU ("matmul(w8a8) run failed", NPU soft
+    # resets) on runtime 1.3.0 or 1.3.1. Not converted ourselves yet.
     "qwen35-4b": {"llm": "qwen35_4b/RK3588/Qwen3.5-4B_RK3588_w8a8.rkllm",
                   "vision": "qwen35_4b/RK3588/Qwen3.5-4B_vision_RK3588.rknn",
                   "image_tags": QWEN_TAGS, "native_template": True, "runtime": "librkllmrt-1.3.0.so"},
