@@ -1,4 +1,7 @@
 # XEye
+
+> **Branch `re-act`:** in-progress overhaul for the RK3588 (Orange Pi 5). Start at [docs/re-act/HANDOFF.md](docs/re-act/HANDOFF.md). The rest of this README describes the QCS6490 system on `main`.
+
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 > XEye is currently among the **Top 28 shortlisted startups** of [**Qualcomm® Vietnam Innovation Challenge (QVIC) 2026**](https://www.qualcomm.com/company/locations/vietnam/vietnam-innovation-challenge#qvic-2026).  
