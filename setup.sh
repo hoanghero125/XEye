@@ -38,6 +38,16 @@ fetch "$RKNN_RAW/rknn-toolkit-lite2/packages/$LITE_WHL"                    "$LIB
 chmod +x "$LIB/fix_freq_rk3588.sh"
 "$PY" -m pip install "$LIB/$LITE_WHL"
 
+# RKNNLite always opens /usr/lib/librknnrt.so (path is hard-coded in its runtime), so the 2.3.2
+# runtime has to be installed there. The original is kept as librknnrt.so.<version>.bak.
+if ! cmp -s "$LIB/librknnrt.so" /usr/lib/librknnrt.so; then
+    old="$(strings /usr/lib/librknnrt.so 2>/dev/null | grep -m1 -o 'librknnrt version: [0-9.]*' | awk '{print $3}')"
+    echo "    Installing RKNN 2.3.2 into /usr/lib (sudo; backup: librknnrt.so.${old:-old}.bak)"
+    [ -e /usr/lib/librknnrt.so ] && sudo cp -n /usr/lib/librknnrt.so "/usr/lib/librknnrt.so.${old:-old}.bak"
+    sudo cp "$LIB/librknnrt.so" /usr/lib/librknnrt.so
+    sudo ldconfig
+fi
+
 echo "    $(strings "$LIB/librkllmrt.so" | grep -m1 'RKLLM SDK')"
 echo "    $(strings "$LIB/librknnrt.so" | grep -m1 'librknnrt version')"
 
