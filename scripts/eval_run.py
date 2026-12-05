@@ -50,12 +50,18 @@ def temp_c() -> float:
     return max(int(t.read_text()) for t in Path("/sys/class/thermal").glob("thermal_zone*/temp")) / 1000
 
 
-def one(stt, enc, llm, tts, image_tags, pcm, sr, image):
-    t_ready = time.time()
+def one(stt, enc, llm, tts, image_tags, pcm, sr, image, overlap=False):
     with ThreadPoolExecutor(max_workers=2) as pool:      # STT on CPU || vision encoder on NPU
+        if overlap:   # the photo is taken at the button press: encode it while the question is spoken
+            t_press = time.time()
+            f_vis = pool.submit(lambda: (enc.encode(image), time.time()))
+            time.sleep(max(0.0, t_press + len(pcm) / sr - time.time()))
+        t_ready = time.time()                            # end of the spoken question: timing starts here
         f_stt = pool.submit(lambda: (stt.transcribe(pcm, sr), time.time() - t_ready))
-        f_vis = pool.submit(lambda: (enc.encode(image), time.time() - t_ready))
-        (question, t_stt), (embed, t_vision) = f_stt.result(), f_vis.result()
+        if not overlap:
+            f_vis = pool.submit(lambda: (enc.encode(image), time.time()))
+        (question, t_stt), (embed, t_vis_done) = f_stt.result(), f_vis.result()
+        t_vision = t_vis_done - t_ready                  # negative: finished before the user stopped talking
     question = question or DEFAULT_QUESTION
 
     chunks: queue.Queue = queue.Queue()
@@ -131,6 +137,8 @@ def main():
     parser.add_argument("--piper-threads", type=int, default=2)
     parser.add_argument("--ctx", type=int, default=1024)
     parser.add_argument("--base-domain-id", type=int, default=1)
+    parser.add_argument("--overlap", action="store_true",
+                        help="run the vision encoder while the question is being spoken (from the button press)")
     args = parser.parse_args()
 
     llm_path, vision_path, tags = model_paths(args.model)
@@ -157,13 +165,13 @@ def main():
               f"image tags {tags}", flush=True)
 
         warm_pcm, warm_sr = read_wav(args.audio / (Path(rows[-1]["file"]).stem + ".wav"))
-        one(stt, enc, llm, tts, tags, warm_pcm, warm_sr, Image.open(args.images / rows[-1]["file"]))
+        one(stt, enc, llm, tts, tags, warm_pcm, warm_sr, Image.open(args.images / rows[-1]["file"]), args.overlap)
 
         results = []
         with open(out / "results.jsonl", "w", encoding="utf-8") as f:
             for r in rows:
                 pcm, sr = read_wav(args.audio / (Path(r["file"]).stem + ".wav"))
-                res, spoken = one(stt, enc, llm, tts, tags, pcm, sr, Image.open(args.images / r["file"]))
+                res, spoken = one(stt, enc, llm, tts, tags, pcm, sr, Image.open(args.images / r["file"]), args.overlap)
                 res = {"id": r["id"], "file": r["file"], "model": args.model, **res}
                 results.append(res)
                 f.write(json.dumps(res, ensure_ascii=False) + "\n")
@@ -187,7 +195,8 @@ def main():
         return v[int(0.9 * (len(v) - 1))] if v else None
 
     summary = {
-        "model": args.model, "n": len(results), "image_tags": tags,
+        "model": args.model, "n": len(results), "image_tags": tags, "overlap": args.overlap,
+        "llm_mask": hex(args.llm_mask), "piper_cores": args.piper_cores,
         "first_sound_median": med("first_sound"), "first_sound_p90": p90("first_sound"),
         "tok_s_median": med("tok_s"), "rtf_median": med("rtf"),
         "max_gap_median": med("max_gap"), "max_gap_p90": p90("max_gap"),
