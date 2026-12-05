@@ -169,6 +169,35 @@ class VisionEncoder:
         self.rknn.release()
 
 
+# ── Models ───────────────────────────────────────────────────────────────────
+# Both families use Qwen ChatML; they differ in the image marker tokens. The InternVL3.5 builds
+# are Qengineering's (RKLLM 1.2.3 toolkit); their demo reuses the Qwen markers, while InternVL
+# itself was trained with <img>…</img> around <IMG_CONTEXT> — "image_tags_alt" keeps the other set
+# for comparison.
+QWEN_TAGS = ("<|vision_start|>", "<|vision_end|>", "<|image_pad|>")
+INTERNVL_TAGS = ("<img>", "</img>", "<IMG_CONTEXT>")
+MODELS_DIR = ROOT / "models"
+MODELS = {
+    "qwen3vl-4b": {"llm": "qwen3vl/v1.3.1/RK3588/Qwen3-VL-4B-Instruct_RK3588_w8a8.rkllm",
+                   "vision": "qwen3vl/v1.3.1/RK3588/Qwen3-VL-4B-Instruct_vision_RK3588.rknn",
+                   "image_tags": QWEN_TAGS},
+    "qwen3vl-2b": {"llm": "qwen3vl2b/v1.3.1/RK3588/Qwen3-VL-2B-Instruct_RK3588_w8a8.rkllm",
+                   "vision": "qwen3vl2b/v1.3.1/RK3588/Qwen3-VL-2B-Instruct_vision_RK3588.rknn",
+                   "image_tags": QWEN_TAGS},
+    "internvl35-2b": {"llm": "internvl35_2b/internvl3_5-2b-instruct_w8a8_rk3588.rkllm",
+                      "vision": "internvl35_2b/internvl3_5-2b_vision_rk3588.rknn",
+                      "image_tags": INTERNVL_TAGS, "image_tags_alt": QWEN_TAGS},
+    "internvl35-4b": {"llm": "internvl35_4b/internvl3_5-4b-instruct_w8a8_rk3588.rkllm",
+                      "vision": "internvl35_4b/internvl3_5-4b_vision_rk3588.rknn",
+                      "image_tags": INTERNVL_TAGS, "image_tags_alt": QWEN_TAGS},
+}
+
+
+def model_paths(name: str) -> tuple[str, str, tuple[str, str, str]]:
+    m = MODELS[name]
+    return str(MODELS_DIR / m["llm"]), str(MODELS_DIR / m["vision"]), m["image_tags"]
+
+
 # ── RKLLM ────────────────────────────────────────────────────────────────────
 
 QWEN_PREFIX = "<|im_start|>user\n"
@@ -178,7 +207,8 @@ _END = object()
 
 
 class RKLLM:
-    """Qwen3-VL language model on the NPU. `stream()` yields text pieces as they are decoded."""
+    """VLM language model on the NPU (Qwen3-VL, InternVL3.5). `stream()` yields text pieces as
+    they are decoded."""
 
     def __init__(self, model_path: str, system_prompt: str, lib_path: str = str(LIB_DIR / "librkllmrt.so"),
                  base_domain_id: int = 1, max_context_len: int = 2048, max_new_tokens: int = 128,
@@ -258,7 +288,7 @@ class RKLLM:
         return 0
 
     def stream(self, question: str, image_embed: np.ndarray | None = None, n_tokens: int = 0,
-               image_size: int = VisionEncoder.SIZE):
+               image_size: int = VisionEncoder.SIZE, image_tags: tuple[str, str, str] = QWEN_TAGS):
         """Yield decoded text pieces. With `image_embed`, the prompt is "<image>" + question."""
         inp = RKLLMInput()
         inp.role = b"user"
@@ -272,7 +302,7 @@ class RKLLM:
         else:
             embed = np.ascontiguousarray(image_embed, dtype=np.float32)
             prompt = ("<image>" + question).encode()
-            tags = (b"<|vision_start|>", b"<|vision_end|>", b"<|image_pad|>")
+            tags = tuple(t.encode() for t in image_tags)
             keep += [embed, prompt, *tags]
             inp.input_type = RKLLM_INPUT_MULTIMODAL
             mm = inp.multimodal_input
